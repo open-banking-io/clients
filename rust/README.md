@@ -11,7 +11,7 @@ client-side decryption of the zero-knowledge data envelopes with your exported p
 
 ```toml
 [dependencies]
-open-banking-io = "2"
+open-banking-io = "3"
 ```
 
 ```rust
@@ -44,6 +44,13 @@ refresh from the bank without ever holding it in plaintext.
 
 Requests carry sensible HTTP timeouts (10s connect / 30s overall) and a
 `User-Agent: open-banking-io/rust/<version>`.
+
+`get_transactions` also returns `upcoming` and `upcoming_as_of`: rows the bank lists as not booked
+yet (pending, on hold or scheduled), decrypted like `items`, and when the sync that produced them
+ran. They are tentative and bank-dependent: a row can change or disappear before it books, nothing
+links it to the booked transaction it becomes, and ids change on every sync, so replace your copy
+rather than merge. They are never part of `items` or `total`, and the whole list comes back on every
+page. Since 3.0.0 `TransactionPage` is `#[non_exhaustive]`, so new fields are not breaking.
 
 Monetary amounts are returned as `String` exactly as the service emits them — parse them into your
 decimal type of choice to avoid any float round-trip.

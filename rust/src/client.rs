@@ -174,14 +174,16 @@ impl OpenBankingClient {
 
         let path = format!("/api/accounts/{}/transactions", urlencode(account_id));
         let page: TransactionPageWire = self.get_json_query(&path, &params)?;
-        let items = page
-            .items
-            .iter()
-            .map(|t| self.map_transaction(t))
-            .collect::<Result<Vec<_>>>()?;
+        let decrypt = |rows: &[TransactionWire]| {
+            rows.iter()
+                .map(|t| self.map_transaction(t))
+                .collect::<Result<Vec<_>>>()
+        };
         Ok(TransactionPage {
-            items,
+            items: decrypt(&page.items)?,
             total: page.total,
+            upcoming: decrypt(&page.upcoming)?,
+            upcoming_as_of: page.upcoming_as_of,
         })
     }
 
