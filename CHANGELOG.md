@@ -27,6 +27,16 @@ Detailed, auto-generated notes for every release live on the
 
 ## Notable cross-cutting changes
 
+### 2026-12
+
+- Node, Python, Go, Java, Ruby and PHP 2.1.0, .NET 1.1.0, Rust 3.0.0: upcoming postings. The
+  transaction page gains `upcoming`, the rows the bank lists as not booked yet (`PDNG`, `PENDING`,
+  `HOLD`, `SCHD`) in the account's latest complete sync, decrypted like `items`, and `upcomingAsOf`,
+  the time of that sync. They are tentative and never part of `items` or `total`; their ids change on
+  every sync, so replace your copy instead of merging. Against an older server the list is empty.
+  **Breaking for Rust only:** `TransactionPage` is now `#[non_exhaustive]`, so it can no longer be
+  built with a struct literal outside the crate.
+
 ### 2026-09
 
 - CLI (on Go 0.5.0): `connections` gains an `ACCESS` column (`live`, `live, Nd left`, `ended`) and
