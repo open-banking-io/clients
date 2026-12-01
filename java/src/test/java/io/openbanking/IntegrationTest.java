@@ -136,6 +136,26 @@ class IntegrationTest {
   }
 
   @Test
+  @SuppressWarnings("unchecked")
+  void getTransactionsDecryptsUpcomingSeparately() throws IOException {
+    Map<String, Object> expected =
+        (Map<String, Object>) readJson("expected.json").get("upcomingTransaction");
+    TransactionPage page =
+        client().getTransactions("11111111-1111-4111-8111-111111111111", TransactionQuery.none());
+    assertEquals(1, page.total());
+    assertEquals(1, page.items().size());
+    assertEquals(1, page.upcoming().size());
+    Transaction u = page.upcoming().get(0);
+    assertEquals("44444444-4444-4444-8444-444444444444", u.id());
+    assertEquals("PDNG", u.status());
+    assertEquals("2027-01-02", u.bookingDate());
+    assertEquals(0, new BigDecimal((String) expected.get("amount")).compareTo(u.amount()));
+    assertEquals(expected.get("creditorName"), u.creditorName());
+    assertEquals(expected.get("remittanceInformation"), u.remittanceInformation());
+    assertEquals("2026-12-01T06:00:00.000Z", page.upcomingAsOf());
+  }
+
+  @Test
   void getConnectionsWorks() {
     List<Connection> conns = client().getConnections();
     assertEquals(1, conns.size());

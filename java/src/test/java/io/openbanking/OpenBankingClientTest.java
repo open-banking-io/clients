@@ -334,6 +334,30 @@ class OpenBankingClientTest {
     TransactionPage page = client().getTransactions("acc-1", TransactionQuery.none());
     assertEquals(0, page.items().size());
     assertEquals(0, page.total());
+    assertEquals(List.of(), page.upcoming());
+    assertNull(page.upcomingAsOf());
+  }
+
+  @Test
+  void badUpcomingEnvelopeFailsLikeABadItem() {
+    String row =
+        "{\"id\":\"tx-1\",\"currency\":\"DKK\",\"creditDebitIndicator\":\"DBIT\","
+            + "\"status\":\"PDNG\",\"bookingDate\":\"2026-01-01\",\"enc\":\"AQ==\"}";
+    on("GET", "/api/accounts/bad-item/transactions", 200, "{\"items\":[" + row + "],\"total\":1}");
+    on(
+        "GET",
+        "/api/accounts/bad-upcoming/transactions",
+        200,
+        "{\"items\":[],\"total\":0,\"upcoming\":[" + row + "]}");
+    OpenBankingException item =
+        assertThrows(
+            OpenBankingException.class,
+            () -> client().getTransactions("bad-item", TransactionQuery.none()));
+    OpenBankingException upcoming =
+        assertThrows(
+            OpenBankingException.class,
+            () -> client().getTransactions("bad-upcoming", TransactionQuery.none()));
+    assertEquals(item.getMessage(), upcoming.getMessage());
   }
 
   // ---- null ciphertext fields decrypt to null, never throw ----

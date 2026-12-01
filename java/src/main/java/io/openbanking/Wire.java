@@ -24,7 +24,8 @@ record AccountWire(
 record BalanceWire(String type, String currency, String referenceDate, String enc) {}
 
 @JsonIgnoreProperties(ignoreUnknown = true)
-record TransactionPageWire(List<TransactionWire> items, long total) {}
+record TransactionPageWire(
+    List<TransactionWire> items, long total, List<TransactionWire> upcoming, String upcomingAsOf) {}
 
 @JsonIgnoreProperties(ignoreUnknown = true)
 record TransactionWire(
