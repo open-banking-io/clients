@@ -42,7 +42,7 @@ openbanking partner key fingerprint -   # …print the fingerprint of a key (fil
 openbanking partner key answer --key recipient-key.json <envelope>   # …answer the install challenge
 openbanking accounts                    # list accounts with balances        (alias: acc, ls)
 openbanking use                         # pick a current account (arrow keys) — or: use <account-id>
-openbanking transactions                # the current account's statement     (alias: tx)
+openbanking transactions                # the current account's statement, then the bank's tentative upcoming rows (alias: tx)
 openbanking transactions <account-id>   # a specific account (--from --to --limit --offset)
 openbanking sync                        # pull fresh transactions for the current account
 openbanking sync --all                  # …or for every connected account; lists any it could not refresh, and exits 1

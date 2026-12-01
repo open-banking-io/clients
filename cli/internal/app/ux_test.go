@@ -44,6 +44,30 @@ func TestCommandAliasesDispatch(t *testing.T) {
 	}
 }
 
+func TestTransactionsJSONKeepsUpcomingApart(t *testing.T) {
+	var out, errOut bytes.Buffer
+	app := newApp(t, &out, &errOut)
+	if err := app.Run([]string{"-o", "json", "transactions", fixtureAccountID}); err != nil {
+		t.Fatalf("transactions -o json: %v\nstderr: %s", err, errOut.String())
+	}
+	var got transactionsPageView
+	if err := json.Unmarshal(out.Bytes(), &got); err != nil {
+		t.Fatalf("output is not json: %v\n%s", err, out.String())
+	}
+	if len(got.Items) != 1 || got.Total != 1 || got.Shown != 1 {
+		t.Errorf("booked part changed: %+v", got)
+	}
+	if len(got.Upcoming) != 1 {
+		t.Fatalf("upcoming = %+v, want 1 row", got.Upcoming)
+	}
+	if u := got.Upcoming[0]; u.Amount != "-1250.00" || u.Counterparty != "Boligforening" || u.Status != "PDNG" || u.Date != "2027-01-02" {
+		t.Errorf("upcoming row = %+v", u)
+	}
+	if got.UpcomingAsOf != "2026-12-01T06:00:00.12345+00:00" {
+		t.Errorf("upcomingAsOf = %q", got.UpcomingAsOf)
+	}
+}
+
 func TestAccountsJSONOutput(t *testing.T) {
 	var out, errOut bytes.Buffer
 	app := newApp(t, &out, &errOut)
