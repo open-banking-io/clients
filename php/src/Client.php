@@ -27,7 +27,7 @@ final class Client
      * Client version, sent as the User-Agent. Tracks the published release tag
      * (PHP has no build manifest -- Packagist is tag-based), so bump this when tagging.
      */
-    public const VERSION = '2.0.0';
+    public const VERSION = '2.1.0';
 
     /** Total request timeout, in seconds. */
     private const TIMEOUT_SECONDS = 30;
@@ -180,7 +180,8 @@ final class Client
     }
 
     /**
-     * Returns a page of an account's statement, newest first, with decrypted fields.
+     * Returns a page of an account's statement, newest first, with decrypted fields, plus the
+     * whole list of not-yet-booked rows in $upcoming, which from/to/limit/offset do not narrow.
      *
      * @param array{from?: string, to?: string, limit?: int|string, offset?: int|string} $opts
      */
@@ -204,12 +205,14 @@ final class Client
             throw new ApiException("Unexpected response from {$path}: expected items and total");
         }
 
-        $items = array_map(
-            fn (array $t): Transaction => $this->mapTransaction($t),
-            self::rowList($page['items'], $path),
-        );
+        $map = $this->mapTransaction(...);
 
-        return new TransactionPage($items, self::requiredInt($page['total'], 'total', $path));
+        return new TransactionPage(
+            array_map($map, self::rowList($page['items'], $path)),
+            self::requiredInt($page['total'], 'total', $path),
+            array_map($map, self::rowList($page['upcoming'] ?? [], $path)),
+            self::nullableString($page['upcomingAsOf'] ?? null),
+        );
     }
 
     /**

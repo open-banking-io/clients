@@ -278,6 +278,42 @@ final class ResponseShapeTest extends TestCase
         $this->client()->getTransactions('11111111-1111-4111-8111-111111111111');
     }
 
+    public function testATransactionsPageWithoutUpcomingHasNone(): void
+    {
+        $this->serverEnvOverrides = ['OBK_ACCOUNTS_MODE' => 'no-upcoming'];
+        $this->startMockServer();
+
+        $page = $this->client()->getTransactions('11111111-1111-4111-8111-111111111111');
+
+        self::assertSame([], $page->upcoming);
+        self::assertNull($page->upcomingAsOf);
+        self::assertCount(1, $page->items);
+    }
+
+    public function testAnUpcomingThatIsNotAListIsAnApiException(): void
+    {
+        $this->serverEnvOverrides = ['OBK_ACCOUNTS_MODE' => 'keyed-upcoming'];
+        $this->startMockServer();
+
+        $this->expectException(ApiException::class);
+        $this->expectExceptionMessage('expected a list of objects');
+
+        $this->client()->getTransactions('11111111-1111-4111-8111-111111111111');
+    }
+
+    public function testAnUnreadableUpcomingRowIsSealedLikeAnUnreadableItem(): void
+    {
+        $this->serverEnvOverrides = ['OBK_ACCOUNTS_MODE' => 'sealed-rows'];
+        $this->startMockServer();
+
+        $page = $this->client()->getTransactions('11111111-1111-4111-8111-111111111111');
+
+        self::assertTrue($page->items[0]->isSealed());
+        self::assertTrue($page->upcoming[0]->isSealed());
+        self::assertNull($page->upcoming[0]->amount);
+        self::assertSame($page->items[0]->decryptError, $page->upcoming[0]->decryptError);
+    }
+
     private function client(): Client
     {
         return new Client(
