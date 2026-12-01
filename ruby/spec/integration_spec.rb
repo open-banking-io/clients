@@ -2,6 +2,7 @@
 
 require "spec_helper"
 require "support/mock_server"
+require "support/fake_http"
 
 # Integration test: serve the shared API fixtures over HTTP and exercise the client.
 RSpec.describe OpenBankingIO::Client do
@@ -50,6 +51,50 @@ RSpec.describe OpenBankingIO::Client do
     expect(txn.merchant_category_code).to eq("4816")
     expect(txn.balance_after_transaction).to eq(BigDecimal("633.90"))
     expect(txn.credit_debit_indicator).to eq("DBIT")
+  end
+
+  it "decrypts the upcoming rows apart from the booked page" do
+    page = build_client.get_transactions(account_id, limit: 50)
+    expect(page.total).to eq(1)
+    expect(page.items.length).to eq(1)
+    expect(page.upcoming_as_of).to eq("2026-12-01T06:00:00.12345+00:00")
+
+    expected = load_fixture("expected.json")["upcomingTransaction"]
+    upcoming = page.upcoming.first
+    expect(upcoming.amount).to eq(BigDecimal(expected["amount"]))
+    expect(upcoming.creditor_name).to eq(expected["creditorName"])
+    expect(upcoming.remittance_information).to eq(expected["remittanceInformation"])
+    expect(upcoming.status).to eq("PDNG")
+    expect(upcoming.booking_date).to eq("2027-01-02")
+  end
+
+  describe "transactions response variants" do
+    let(:transactions) { load_fixture("api", "transactions.json") }
+
+    def get_transactions_from(body)
+      described_class.new(
+        api_base_url: "https://unused.example",
+        api_key: credentials["apiKey"],
+        private_key_pkcs8: private_key,
+        http_client: FakeHttp.new(JSON.generate(body))
+      ).get_transactions(account_id)
+    end
+
+    it "yields no upcoming rows when an older server omits the fields" do
+      page = get_transactions_from(transactions.except("upcoming", "upcomingAsOf"))
+      expect(page.upcoming).to eq([])
+      expect(page.upcoming_as_of).to be_nil
+    end
+
+    it "fails on a bad upcoming envelope exactly like on a bad item envelope" do
+      bad_item = transactions.merge("items" => [transactions["items"].first.merge("enc" => "AAAA")])
+      bad_upcoming = transactions.merge("upcoming" => [transactions["upcoming"].first.merge("enc" => "AAAA")])
+
+      expect { get_transactions_from(bad_item) }
+        .to raise_error(ArgumentError, /Invalid or unsupported envelope/)
+      expect { get_transactions_from(bad_upcoming) }
+        .to raise_error(ArgumentError, /Invalid or unsupported envelope/)
+    end
   end
 
   it "lists connections" do

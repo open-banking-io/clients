@@ -74,7 +74,7 @@ $client = Client::fromCredentials('credentials.json', ['timeout' => 60]);
 ## API
 
 - `getAccounts(): Account[]` — decrypts each account's envelope, display name and balances.
-- `getTransactions(string $accountId, array $opts = []): TransactionPage` — `$opts` keys: `from`, `to`, `limit`, `offset`.
+- `getTransactions(string $accountId, array $opts = []): TransactionPage` — `$opts` keys: `from`, `to`, `limit`, `offset`. `$page->upcoming` holds the rows the bank lists as not booked yet (status `PDNG`, `PENDING`, `HOLD` or `SCHD`), decrypted like `items`, and `$page->upcomingAsOf` is when the sync that produced them ran (null when the list is empty). It is the whole list on every page, the query options do not narrow it, and it is never part of `items` or `total`. These rows are tentative and bank-dependent: one can change or disappear before it books, nothing links it to the booked transaction it becomes, and ids change on every sync, so replace your copy rather than merging it.
 - `getConnections(): Connection[]`
 - `sync(string $accountId, array $opts = []): SyncResult` — decrypts the account uid locally and posts it; throws if the account has no active session. `$opts` keys: `fromDate` (`YYYY-MM-DD`) to backfill from a given day instead of syncing incrementally.
 - `syncAll(): SyncAllResult` — syncs every account whose session it can read; `$result->unreadable` lists the ones it could not, and `isComplete()` is the only proof the run covered everything.

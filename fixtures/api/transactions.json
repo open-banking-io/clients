@@ -23,8 +23,36 @@
       "referenceNumber": null,
       "exchangeRate": null,
       "note": null,
-      "enc": "AQR6mtO64yAUTCB5CgsgMqJp+ooIBjKTjbFdmQfPyMbQe/hNYFMUxkxt8OmFhzvKOvR9cGvXkaVyPstDogMfUEiK12wQvBkQoGDwmoTHQTbfz5TbyV0NcFKE2x0xvQWPRNvJalT+ld/IgKsUVY+ic7a7SGmXg9ox2cnDpkyVHkRoSpyKm64OkXqUsqgzA0jSvUeIHPcTkghJ+yUkX+S6ku6j48R+gPhkbZ81g/Iwei8h2K1NXmH0sz4FvMUXqLalyHJmfQPBIKfyczIXYZCv9GUiagQNv1gDlV5HlMWJ8jw8kUuLdgAsno1yGqraRkSokPepZ7emgXQ2EuVEiAkMOuZQkBbQsdVNZVvx8YnoGqf6A3IaQfxCQfsdLg/ZbWzKKt6P9zLRfnu7Eg/ga7dkvfmsUMcYL6eO/kBINhXfEjvCNYNkDssjUCDkJqwCKRNMia7GUAmILG6kkLxQN6jCCDDa1HnnMcNDY6lOCbtXA9jOf5k63hfPbeQ32eKCXnMIJpSSih6IugRxizMqsjS4WH+ETpjw3ZPIuW62Lo/eTxvLLMJ1XKEIfYawhXn2X4wzLBXsQnsFu9byMlH7jAiePx/zQ0M3mzfYsHMnwUut/GGISRgUlEhDvnlkr8/eCTnQVg=="
+      "enc": "AQR/7gF/LbQtnRmlDMzO2jqXVz1eE+T4UWxXAFXGypccx6D5Gc6o/gQuDSoWWAXP29HV1ZrlbGwQTTHKhDDPehXh9DqLL/phUs2lrYeVK3ihY9xsqNAXN6BVjITePvVAn22kgHb8AJkaAtyIk+m+U+UgiCPUAui6y+HNDHrQ+urDAl0C/4L/YWPaWRSZ45nLN77acnpgRC7euyHVIlOKsFiV3czNrMgwYcW2kiiLfqLxFZwXzCvqUb71tdO38lEgGQJ9ym04LjFwX+2V0oypuYl4u8yhsjowkjdpAMA8/5Zyzsi4uP1N2+5dBMFTyv5A0wbwcmGKCHBUmpKAkSJ/0wicZk7Xv/K+k0xHP/bmvFLzlk3rLu6+jNCs3MP1G7X2MOXksU//CbR47m6SoMbieTU4ArJ8KUBzIZzAoJOjrPtjdF9ognBMGF3ZvuJdQu1UR8EP65hJ2jC1Wt2rvJx/xg0mlRSc90K8VEarJDLMZcxfelzwh6IpvnlRcQX4bY2WZGepzPNNFljL21aAu/Pq0ZQNxQIS2YLGpeBW99LGolqIQ9CCXsjm77nB/CK0tqFMlgr92g6rfnzRjpI2U4XAVAFPHr/gigDeUGTGz9DdvyxSlKPRVcrUAm0qq6b1Wjz7zA=="
     }
   ],
-  "total": 1
+  "total": 1,
+  "upcoming": [
+    {
+      "id": "44444444-4444-4444-8444-444444444444",
+      "amount": 0,
+      "currency": "DKK",
+      "creditDebitIndicator": "DBIT",
+      "status": "PDNG",
+      "bookingDate": "2027-01-02",
+      "valueDate": null,
+      "transactionDate": null,
+      "creditorName": null,
+      "creditorIban": null,
+      "debtorName": null,
+      "debtorIban": null,
+      "remittanceInformation": null,
+      "bankTransactionCode": null,
+      "balanceAfterTransaction": null,
+      "balanceAfterCurrency": null,
+      "merchantCategoryCode": null,
+      "creditorAgentBic": null,
+      "debtorAgentBic": null,
+      "referenceNumber": null,
+      "exchangeRate": null,
+      "note": null,
+      "enc": "AQS4DdyOp8sFmDkFKh3gFFOl9sAdbgiBm3Upr/UZ5up4M7qVwssMCPV5PUkTPOO1kffsYxLQ8XfXkAoVyMHmGtzZ7u0FkdCcBflFueeazSxITjtkmHPDsRy4I2WnxeTFuKcZ54S6LjdV03iXMHppaTKUlyBAHAwOAslgPWGPNEKiivezT2PvBvdIerF6IenUg52mRaykFWbw5Tnh7Fa06KO3t0W0v6+Hqgo1vanOhOPJ9UcszyRnRWSOfxID6wGr7m65n2YnPnrtLp40SryGqWiS+otF5RxuFog9B1htdBDqpgGYeZPjAXLbZVBp87Lhk2lomJ5NBWbNSKwZCfbBJrE3QWktCmMx0q0R1SuqD+VKrZ2uctR4G6XrhOwJTktFjsKLa0gAJtOUwgYTeoaPTCBqDnCNttMn2WWJlXX8HQs0Kj8aDfvKrDJSEE4WTeEBf0rUvMUkwPTwSGHW4B8o9452tMAq5elb+HsAzMk1bkEH/XSJPaea66Qmc8cvjzciqXfDml622Qsg/Deg43bhOk0GyIIVXcGpSeR8mpTUpaZU1fU0hDEreUw/MA0n/BilLOwBmBDKhuAUE1EYeuddOpRzrDIWLXo4KggPvdy6HiCgm5PKkdd1QzAtKRj3CCRxCUkPrOTHmbQ="
+    }
+  ],
+  "upcomingAsOf": "2026-12-01T06:00:00.12345+00:00"
 }

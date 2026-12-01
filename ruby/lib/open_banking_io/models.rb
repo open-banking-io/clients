@@ -65,7 +65,13 @@ module OpenBankingIO
   )
 
   # A page of transactions, newest first.
-  TransactionPage = Struct.new(:items, :total, keyword_init: true)
+  #
+  # +upcoming+ holds the rows the bank lists as not booked yet. They are tentative and
+  # bank-dependent: a row can change or disappear before it books, and row ids change on
+  # every sync, so replace your copy rather than merge it. They are never part of +items+
+  # or +total+, and the whole list comes with every page. +upcoming_as_of+ is the ISO-8601
+  # time of the sync that produced the list, or nil when it is empty.
+  TransactionPage = Struct.new(:items, :total, :upcoming, :upcoming_as_of, keyword_init: true)
 
   # A bank connection (consent).
   Connection = Struct.new(

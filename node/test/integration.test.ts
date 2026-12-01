@@ -108,6 +108,38 @@ describe("integration against a mock API", () => {
     expect(t.creditorName).toBe("One.com");
   });
 
+  it("getTransactions decrypts the upcoming rows outside items and total", async () => {
+    const expected = readJson<{
+      upcomingTransaction: { amount: string; creditorName: string; remittanceInformation: string };
+    }>("expected.json").upcomingTransaction;
+    const page = await client().getTransactions("11111111-1111-4111-8111-111111111111");
+    expect(page.total).toBe(1);
+    expect(page.items).toHaveLength(1);
+    expect(page.upcomingAsOf).toBe("2026-12-01T06:00:00.12345+00:00");
+    expect(page.upcoming).toHaveLength(1);
+    const u = page.upcoming[0]!;
+    expect(u.id).toBe("44444444-4444-4444-8444-444444444444");
+    expect(u.status).toBe("PDNG");
+    expect(u.bookingDate).toBe("2027-01-02");
+    expect(u.amount).toBe(expected.amount);
+    expect(u.creditorName).toBe(expected.creditorName);
+    expect(u.remittanceInformation).toBe(expected.remittanceInformation);
+  });
+
+  it("getTransactions reads a response without upcoming as an empty list", async () => {
+    const { items, total } = readJson<{ items: unknown[]; total: number }>("api/transactions.json");
+    const older = new OpenBankingClient({
+      apiBaseUrl: "http://example.test",
+      apiKey: API_KEY,
+      privateKeyPkcs8: PRIVATE_KEY,
+      fetch: () => Promise.resolve(Response.json({ items, total })),
+    });
+    const page = await older.getTransactions("11111111-1111-4111-8111-111111111111");
+    expect(page.items).toHaveLength(1);
+    expect(page.upcoming).toEqual([]);
+    expect(page.upcomingAsOf).toBeNull();
+  });
+
   it("getConnections works", async () => {
     const conns = await client().getConnections();
     expect(conns).toHaveLength(1);

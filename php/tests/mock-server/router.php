@@ -28,6 +28,8 @@ declare(strict_types=1);
  *   'edge-total'    -> total is exactly PHP_INT_MAX, 'over-edge-total' is one past it,
  *   'twin-sealed'  -> two accounts share an id and both have unreadable sessions,
  *   'sealed-display-name' -> only the account's displayNameEnc is unreadable,
+ *   'no-upcoming'  -> the transactions page omits upcoming and upcomingAsOf,
+ *   'keyed-upcoming' -> the transactions page's upcoming is a keyed map instead of a list,
  *   'sync-no-counters' -> POST /api/sync returns 200 without its counters,
  *   'sync-narrowed-window' -> the single-account sync answers with a servedFromDate
  *                             narrower than any window a test would ask for.
@@ -234,6 +236,18 @@ if ($method === 'GET' && $path === "/api/accounts/{$accountId}/transactions") {
     }
     if ($accountsMode === 'huge-total') {
         echo '{"items":[],"total":"99999999999999999999999999"}';
+        return true;
+    }
+    if (in_array($accountsMode, ['no-upcoming', 'keyed-upcoming'], true)) {
+        $raw = file_get_contents($fixtures . '/api/transactions.json');
+        $decoded = $raw === false ? [] : json_decode($raw, true);
+        $page = is_array($decoded) ? $decoded : [];
+        if ($accountsMode === 'no-upcoming') {
+            unset($page['upcoming'], $page['upcomingAsOf']);
+        } else {
+            $page['upcoming'] = ['unexpected' => $page['upcoming'] ?? null];
+        }
+        echo json_encode($page);
         return true;
     }
     $serve('transactions.json');

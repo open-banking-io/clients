@@ -156,12 +156,21 @@ public final class OpenBankingClient {
     String path = "/api/accounts/" + encodePathSegment(accountId) + "/transactions" + qs;
     TransactionPageWire page = getJson(path, TransactionPageWire.class);
 
-    List<Transaction> items = new ArrayList<>();
-    List<TransactionWire> wireItems = page.items() == null ? List.of() : page.items();
-    for (TransactionWire t : wireItems) {
-      items.add(mapTransaction(t));
+    return new TransactionPage(
+        mapTransactions(page.items()),
+        page.total(),
+        mapTransactions(page.upcoming()),
+        page.upcomingAsOf());
+  }
+
+  private List<Transaction> mapTransactions(List<TransactionWire> wires) {
+    List<Transaction> out = new ArrayList<>();
+    if (wires != null) {
+      for (TransactionWire t : wires) {
+        out.add(mapTransaction(t));
+      }
     }
-    return new TransactionPage(items, page.total());
+    return out;
   }
 
   /** Lists the user's bank connections. */

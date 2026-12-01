@@ -80,6 +80,18 @@ final class IntegrationTest extends TestCase
         self::assertSame('4816', $txn->merchantCategoryCode);
         self::assertSame('633.90', $txn->balanceAfter);
         self::assertSame('DBIT', $txn->creditDebitIndicator);
+        self::assertCount(1, $page->items);
+
+        self::assertCount(1, $page->upcoming);
+        $upcoming = $page->upcoming[0];
+        self::assertSame('44444444-4444-4444-8444-444444444444', $upcoming->id);
+        self::assertSame('1250.00', $upcoming->amount);
+        self::assertSame('Boligforening', $upcoming->creditorName);
+        self::assertSame('Husleje januar', $upcoming->remittanceInformation);
+        self::assertSame('PDNG', $upcoming->status);
+        self::assertSame('2027-01-02', $upcoming->bookingDate);
+        self::assertNull($upcoming->transactionDate);
+        self::assertSame('2026-12-01T06:00:00.12345+00:00', $page->upcomingAsOf);
     }
 
     public function testGetConnections(): void
@@ -160,7 +172,8 @@ final class IntegrationTest extends TestCase
         $page = $this->clientWithForeignKey()->getTransactions(self::ACCOUNT_ID);
 
         self::assertNotEmpty($page->items);
-        foreach ($page->items as $transaction) {
+        self::assertNotEmpty($page->upcoming);
+        foreach ([...$page->items, ...$page->upcoming] as $transaction) {
             self::assertTrue($transaction->isSealed());
             self::assertNull($transaction->amount);
             self::assertNull($transaction->creditorName);

@@ -34,6 +34,12 @@ foreach (var account in await client.GetAccountsAsync())
 await client.SyncAsync(accountId);
 ```
 
+`page.Upcoming` holds the rows the bank lists as not yet booked (pending, on hold or scheduled), decrypted
+like `Items`, and `page.UpcomingAsOf` is when the sync that produced them ran (null when empty). The list is
+tentative and bank-dependent: a row can change or disappear before it books, and ids change on every sync,
+so replace your copy rather than merge. It is never part of `Items` or `Total` and is the whole list on
+every page.
+
 When the client creates its own `HttpClient` it applies a 30s request timeout and sends `User-Agent: open-banking-io/dotnet/<version>`; a caller-supplied `HttpClient` is left untouched.
 
 Or construct it explicitly:

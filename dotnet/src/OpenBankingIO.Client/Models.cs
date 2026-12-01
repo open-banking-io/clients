@@ -68,6 +68,17 @@ public sealed record TransactionPage
 {
     public required IReadOnlyList<Transaction> Items { get; init; }
     public int Total { get; init; }
+
+    /// <summary>
+    /// Rows the bank lists as not yet booked (pending, on hold or scheduled). Tentative and bank-dependent:
+    /// a row can change or disappear before it books, and ids change on every sync, so replace your copy
+    /// rather than merge. Not part of <see cref="Items"/> or <see cref="Total"/>; the whole list is
+    /// returned on every page.
+    /// </summary>
+    public IReadOnlyList<Transaction> Upcoming { get; init; } = [];
+
+    /// <summary>When the sync that produced <see cref="Upcoming"/> ran, or null when the list is empty.</summary>
+    public DateTimeOffset? UpcomingAsOf { get; init; }
 }
 
 /// <summary>A bank connection (consent). The id is an opaque handle for reconnect/disconnect.</summary>
@@ -116,6 +127,8 @@ internal sealed record TransactionPageWire
 {
     public List<TransactionWire> Items { get; init; } = [];
     public int Total { get; init; }
+    public List<TransactionWire>? Upcoming { get; init; }
+    public DateTimeOffset? UpcomingAsOf { get; init; }
 }
 
 internal sealed record TransactionWire

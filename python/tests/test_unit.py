@@ -68,6 +68,19 @@ def test_parse_datetime_normalizes_trailing_z():
     assert parsed == datetime(2026, 6, 11, 12, 30, tzinfo=timezone.utc)
 
 
+@pytest.mark.parametrize(
+    ("value", "micros"),
+    [
+        ("2026-06-11T12:30:00.1+00:00", 100000),
+        ("2026-06-11T12:30:00.12345+00:00", 123450),
+        ("2026-06-11T12:30:00.1234567+00:00", 123456),
+        ("2026-06-11T12:30:00.123Z", 123000),
+    ],
+)
+def test_parse_datetime_accepts_any_fraction_length(value, micros):
+    assert _parse_datetime(value) == datetime(2026, 6, 11, 12, 30, 0, micros, tzinfo=timezone.utc)
+
+
 def test_parse_decimal_defaults_to_zero():
     assert _parse_decimal(None) == Decimal(0)
     assert _parse_decimal("") == Decimal(0)

@@ -27,6 +27,20 @@ Detailed, auto-generated notes for every release live on the
 
 ## Notable cross-cutting changes
 
+### 2026-12
+
+- Node, Python, Go, Java, Ruby and PHP 2.1.0, .NET 1.1.0, Rust 3.0.0: upcoming postings. The
+  transaction page gains `upcoming`, the rows the bank lists as not booked yet (`PDNG`, `PENDING`,
+  `HOLD`, `SCHD`) in the account's latest complete sync, decrypted like `items`, and `upcomingAsOf`,
+  the time of that sync. They are tentative and never part of `items` or `total`; their ids change on
+  every sync, so replace your copy instead of merging. Against an older server the list is empty.
+  **Breaking for Rust:** `TransactionPage` is now `#[non_exhaustive]`, so it can no longer be built
+  with a struct literal outside the crate. Code that builds a page itself, such as a test double, must
+  also set the new fields in TypeScript, and in Go when it uses an unkeyed literal
+  (`TransactionPage{Items: items, Total: total}` still compiles).
+- Python 2.1.0: on Python 3.10, timestamps with a fraction of other than 3 or 6 digits (the service
+  trims trailing zeros) no longer raise, in `get_connections` as well as `get_transactions`.
+
 ### 2026-09
 
 - CLI (on Go 0.5.0): `connections` gains an `ACCESS` column (`live`, `live, Nd left`, `ended`) and

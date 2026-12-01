@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 import time
 from datetime import date, datetime
 from decimal import Decimal
@@ -45,12 +46,17 @@ def _parse_date(value: str | None) -> date | None:
     return date.fromisoformat(value)
 
 
+_FRACTION = re.compile(r"\.(\d+)")
+
+
 def _parse_datetime(value: str | None) -> datetime | None:
     if not value:
         return None
-    # Normalize a trailing 'Z' which datetime.fromisoformat handles only on 3.11+.
+    # Before 3.11, fromisoformat rejects a trailing 'Z' and fractions that are not 3 or 6 digits;
+    # the service trims trailing zeros (".12345") and .NET can send 7.
     if value.endswith("Z"):
         value = value[:-1] + "+00:00"
+    value = _FRACTION.sub(lambda m: "." + m.group(1)[:6].ljust(6, "0"), value, count=1)
     return datetime.fromisoformat(value)
 
 
@@ -213,8 +219,12 @@ class OpenBankingClient:
         resp.raise_for_status()
         page = resp.json()
 
-        items = [self._map_transaction(t) for t in page.get("items", [])]
-        return TransactionPage(items=items, total=page.get("total", 0))
+        return TransactionPage(
+            items=[self._map_transaction(t) for t in page.get("items", [])],
+            total=page.get("total", 0),
+            upcoming=[self._map_transaction(t) for t in page.get("upcoming") or []],
+            upcoming_as_of=_parse_datetime(page.get("upcomingAsOf")),
+        )
 
     def get_connections(self) -> list[Connection]:
         """Lists the user's bank connections."""

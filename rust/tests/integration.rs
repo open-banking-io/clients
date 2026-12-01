@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::Duration;
 
-use open_banking_io::{OpenBankingClient, TransactionQuery};
+use open_banking_io::{Error, OpenBankingClient, TransactionQuery};
 use serde_json::Value;
 use tiny_http::{Header, Method, Response, Server};
 
@@ -31,6 +31,10 @@ struct MockApi {
 }
 
 fn start_mock() -> MockApi {
+    start_mock_with_transactions(read_fixture("api/transactions.json"))
+}
+
+fn start_mock_with_transactions(transactions: String) -> MockApi {
     let api_key = read_json("credentials.json")["apiKey"]
         .as_str()
         .unwrap()
@@ -79,7 +83,7 @@ fn start_mock() -> MockApi {
                 && path.starts_with("/api/accounts/")
                 && path.ends_with("/transactions")
             {
-                json_response(200, &read_fixture("api/transactions.json"))
+                json_response(200, &transactions)
             } else if method == Method::Get && path == "/api/connections" {
                 json_response(200, &read_fixture("api/connections.json"))
             } else if method == Method::Post
@@ -154,9 +158,59 @@ fn get_transactions_decrypts_amount_and_creditor() {
         )
         .unwrap();
     assert_eq!(page.total, 1);
+    assert_eq!(page.items.len(), 1);
     let t = &page.items[0];
     assert_eq!(t.amount, "194.23");
     assert_eq!(t.creditor_name.as_deref(), Some("One.com"));
+
+    let expected = &read_json("expected.json")["upcomingTransaction"];
+    assert_eq!(page.upcoming.len(), 1);
+    let u = &page.upcoming[0];
+    assert_eq!(u.amount, expected["amount"].as_str().unwrap());
+    assert_eq!(
+        u.creditor_name.as_deref(),
+        expected["creditorName"].as_str()
+    );
+    assert_eq!(
+        u.remittance_information.as_deref(),
+        expected["remittanceInformation"].as_str()
+    );
+    assert_eq!(u.status.as_deref(), Some("PDNG"));
+    assert_eq!(u.booking_date.as_deref(), Some("2027-01-02"));
+    assert_eq!(
+        page.upcoming_as_of.as_deref(),
+        Some("2026-12-01T06:00:00.12345+00:00")
+    );
+}
+
+fn get_transactions_from(body: Value) -> open_banking_io::Result<open_banking_io::TransactionPage> {
+    start_mock_with_transactions(body.to_string())
+        .client()
+        .get_transactions(
+            "11111111-1111-4111-8111-111111111111",
+            &TransactionQuery::default(),
+        )
+}
+
+#[test]
+fn get_transactions_without_upcoming_yields_empty_and_none() {
+    let mut body = read_json("api/transactions.json");
+    let obj = body.as_object_mut().unwrap();
+    obj.remove("upcoming");
+    obj.remove("upcomingAsOf");
+    let page = get_transactions_from(body).unwrap();
+    assert!(page.upcoming.is_empty());
+    assert_eq!(page.upcoming_as_of, None);
+}
+
+#[test]
+fn a_bad_upcoming_envelope_fails_like_a_bad_item_envelope() {
+    for list in ["items", "upcoming"] {
+        let mut body = read_json("api/transactions.json");
+        body[list][0]["enc"] = Value::from("AAAA");
+        let err = get_transactions_from(body).unwrap_err();
+        assert!(matches!(err, Error::InvalidEnvelope), "{list}: {err:?}");
+    }
 }
 
 #[test]

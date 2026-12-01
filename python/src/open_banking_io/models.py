@@ -70,10 +70,20 @@ class Transaction:
 
 @dataclass
 class TransactionPage:
-    """A page of transactions, newest first."""
+    """A page of transactions, newest first.
+
+    ``upcoming`` holds rows the bank lists as not yet booked (PDNG, PENDING, HOLD, SCHD).
+    They are tentative and bank-dependent: a row can change or disappear before it books,
+    and nothing links it to the booked transaction it becomes. Ids change on every sync,
+    so replace your copy rather than merge. The whole list comes on every page, unaffected
+    by from/to/limit/offset, and is never part of ``items`` or ``total``.
+    ``upcoming_as_of`` is when the sync that produced the list ran, or ``None`` when empty.
+    """
 
     items: list[Transaction]
     total: int
+    upcoming: list[Transaction] = field(default_factory=list)
+    upcoming_as_of: datetime | None = None
 
 
 @dataclass

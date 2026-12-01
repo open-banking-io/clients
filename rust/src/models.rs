@@ -67,9 +67,17 @@ pub struct Transaction {
 
 /// A page of transactions, newest first.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct TransactionPage {
     pub items: Vec<Transaction>,
     pub total: u64,
+    /// Rows the bank lists as not booked yet (pending, on hold or scheduled). Tentative and
+    /// bank-dependent: a row can change or disappear before it books, and ids change on every
+    /// sync, so replace your copy rather than merge. Never part of `items` or `total`; the whole
+    /// list is returned on every page, regardless of the query.
+    pub upcoming: Vec<Transaction>,
+    /// When the sync that produced `upcoming` ran, or `None` when the list is empty.
+    pub upcoming_as_of: Option<String>,
 }
 
 /// A bank connection (consent).
@@ -164,6 +172,8 @@ pub(crate) struct BalanceWire {
 pub(crate) struct TransactionPageWire {
     pub items: Vec<TransactionWire>,
     pub total: u64,
+    pub upcoming: Vec<TransactionWire>,
+    pub upcoming_as_of: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]

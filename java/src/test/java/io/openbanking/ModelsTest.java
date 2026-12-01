@@ -1,6 +1,7 @@
 package io.openbanking;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.ArrayList;
@@ -38,5 +39,16 @@ class ModelsTest {
   void transactionPageNormalizesNullItemsToEmptyList() {
     TransactionPage page = new TransactionPage(null, 0);
     assertEquals(List.of(), page.items());
+    assertEquals(List.of(), page.upcoming());
+    assertNull(page.upcomingAsOf());
+  }
+
+  @Test
+  void transactionPageNormalizesNullUpcomingAndCopiesIt() {
+    TransactionPage page = new TransactionPage(List.of(), 0, null, null);
+    assertEquals(List.of(), page.upcoming());
+    TransactionPage copied = new TransactionPage(List.of(), 0, new ArrayList<>(), "t");
+    assertEquals("t", copied.upcomingAsOf());
+    assertThrows(UnsupportedOperationException.class, () -> copied.upcoming().add(null));
   }
 }

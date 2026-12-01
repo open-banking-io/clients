@@ -15,7 +15,7 @@ import (
 )
 
 // Version is the released version of this client. It should track the release tag.
-const Version = "2.0.0"
+const Version = "2.1.0"
 
 // Client is a decrypting client for the open-banking.io API. Authenticates with an API key
 // (X-Api-Key) and decrypts the zero-knowledge data envelopes locally with the exported private key.
@@ -233,15 +233,27 @@ func (c *Client) GetTransactions(accountID string, query TransactionQuery) (Tran
 	if err := c.getJSON(path, &page); err != nil {
 		return TransactionPage{}, err
 	}
-	items := make([]Transaction, 0, len(page.Items))
-	for i := range page.Items {
-		t, err := c.mapTransaction(&page.Items[i])
-		if err != nil {
-			return TransactionPage{}, err
-		}
-		items = append(items, t)
+	items, err := c.mapTransactions(page.Items)
+	if err != nil {
+		return TransactionPage{}, err
 	}
-	return TransactionPage{Items: items, Total: page.Total}, nil
+	upcoming, err := c.mapTransactions(page.Upcoming)
+	if err != nil {
+		return TransactionPage{}, err
+	}
+	return TransactionPage{Items: items, Total: page.Total, Upcoming: upcoming, UpcomingAsOf: page.UpcomingAsOf}, nil
+}
+
+func (c *Client) mapTransactions(wires []transactionWire) ([]Transaction, error) {
+	txs := make([]Transaction, 0, len(wires))
+	for i := range wires {
+		t, err := c.mapTransaction(&wires[i])
+		if err != nil {
+			return nil, err
+		}
+		txs = append(txs, t)
+	}
+	return txs, nil
 }
 
 // GetConnections lists the user's bank connections.

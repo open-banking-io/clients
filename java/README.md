@@ -13,7 +13,7 @@ client-side decryption of the zero-knowledge data envelopes with your exported p
 <dependency>
   <groupId>io.open-banking</groupId>
   <artifactId>open-banking-io-client</artifactId>
-  <version>0.2.1</version>
+  <version>2.1.0</version>
 </dependency>
 ```
 
@@ -42,6 +42,12 @@ Requires **Java 17+**. The client is built on the JDK's `java.net.http.HttpClien
 SDKs: `getAccounts`, `getTransactions`, `getConnections`, `sync`, `syncAll`. `sync` decrypts the
 account's session uid locally and posts it, so the service can refresh from the bank without ever
 holding it in plaintext.
+
+`TransactionPage.upcoming()` lists the rows the bank has not booked yet (pending, on hold or
+scheduled), decrypted like `items()`, and `upcomingAsOf()` is the ISO-8601 time of the sync that
+produced them (`null` when there are none). They are tentative and bank-dependent: a row can change
+or vanish before it books, and ids change on every sync, so replace your copy instead of merging.
+They are never part of `items()` or `total()`, and the whole list comes back on every page.
 
 Monetary amounts are returned as `BigDecimal`; other optional fields are `null` when absent. The
 public models are Java `record`s.

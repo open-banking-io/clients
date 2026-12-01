@@ -1,6 +1,7 @@
 """Integration test: serve the shared API fixtures over HTTP and exercise the client."""
 
 import json
+from datetime import date, datetime, timezone
 from decimal import Decimal
 
 import httpx
@@ -99,17 +100,29 @@ def test_get_accounts_decrypts(server, credentials):
     assert by_type["ITAV"].amount == Decimal("633.90")
 
 
-def test_get_transactions_decrypts(server, credentials):
+def test_get_transactions_decrypts(server, credentials, expected):
     with _client(server, credentials) as client:
         page = client.get_transactions("11111111-1111-4111-8111-111111111111", limit=50)
 
     assert page.total == 1
+    assert len(page.items) == 1
     txn = page.items[0]
     assert txn.amount == Decimal("194.23")
     assert txn.creditor_name == "One.com"
     assert txn.merchant_category_code == "4816"
     assert txn.balance_after_transaction == Decimal("633.90")
     assert txn.credit_debit_indicator == "DBIT"
+
+    want = expected["upcomingTransaction"]
+    assert len(page.upcoming) == 1
+    upcoming = page.upcoming[0]
+    assert upcoming.id == "44444444-4444-4444-8444-444444444444"
+    assert upcoming.status == "PDNG"
+    assert upcoming.booking_date == date(2027, 1, 2)
+    assert upcoming.amount == Decimal(want["amount"])
+    assert upcoming.creditor_name == want["creditorName"]
+    assert upcoming.remittance_information == want["remittanceInformation"]
+    assert page.upcoming_as_of == datetime(2026, 12, 1, 6, 0, 0, 123450, tzinfo=timezone.utc)
 
 
 def test_sends_user_agent_header(server, credentials):

@@ -102,7 +102,13 @@ public sealed class OpenBankingClient : IDisposable
             $"api/accounts/{accountId}/transactions{qs}", Json.Options, ct).ConfigureAwait(false)
             ?? new TransactionPageWire();
 
-        return new TransactionPage { Items = page.Items.Select(MapTransaction).ToList(), Total = page.Total };
+        return new TransactionPage
+        {
+            Items = page.Items.Select(MapTransaction).ToList(),
+            Total = page.Total,
+            Upcoming = page.Upcoming?.Select(MapTransaction).ToList() ?? [],
+            UpcomingAsOf = page.UpcomingAsOf,
+        };
     }
 
     /// <summary>Lists the user's bank connections.</summary>
