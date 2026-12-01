@@ -43,6 +43,8 @@ def test_get_transactions_no_params_sends_empty_query(httpserver, credentials):
 
     assert page.items == []
     assert page.total == 0
+    assert page.upcoming == []
+    assert page.upcoming_as_of is None
     assert captured["query"] == ""
 
 

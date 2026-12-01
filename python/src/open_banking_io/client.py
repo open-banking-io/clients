@@ -213,8 +213,12 @@ class OpenBankingClient:
         resp.raise_for_status()
         page = resp.json()
 
-        items = [self._map_transaction(t) for t in page.get("items", [])]
-        return TransactionPage(items=items, total=page.get("total", 0))
+        return TransactionPage(
+            items=[self._map_transaction(t) for t in page.get("items", [])],
+            total=page.get("total", 0),
+            upcoming=[self._map_transaction(t) for t in page.get("upcoming", [])],
+            upcoming_as_of=_parse_datetime(page.get("upcomingAsOf")),
+        )
 
     def get_connections(self) -> list[Connection]:
         """Lists the user's bank connections."""

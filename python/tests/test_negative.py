@@ -132,6 +132,21 @@ def test_malformed_json_body_raises(httpserver, credentials):
         client.get_connections()
 
 
+@pytest.mark.parametrize("field", ["items", "upcoming"])
+def test_transactions_bad_envelope_raises(httpserver, credentials, fixtures_dir, field):
+    account_id = "11111111-1111-4111-8111-111111111111"
+    page = json.loads((fixtures_dir / "api" / "transactions.json").read_text())
+    page[field][0]["enc"] = base64.b64encode(b"\x01").decode()
+    httpserver.expect_request(
+        f"/api/accounts/{account_id}/transactions", method="GET"
+    ).respond_with_response(Response(json.dumps(page), mimetype="application/json"))
+    with (
+        _client(httpserver.url_for("").rstrip("/"), credentials) as client,
+        pytest.raises(ValueError, match="Invalid or unsupported envelope"),
+    ):
+        client.get_transactions(account_id)
+
+
 def test_transactions_5xx_raises(httpserver, credentials):
     account_id = "11111111-1111-4111-8111-111111111111"
     httpserver.expect_request(

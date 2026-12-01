@@ -43,7 +43,7 @@ client = OpenBankingClient(api_base_url, api_key, private_key_pkcs8)
 ## API
 
 - `get_accounts() -> list[Account]` — decrypts each account's envelope, display name and balances.
-- `get_transactions(account_id, *, date_from=None, date_to=None, limit=None, offset=None) -> TransactionPage`
+- `get_transactions(account_id, *, date_from=None, date_to=None, limit=None, offset=None) -> TransactionPage` — booked rows in `items`/`total`; not-yet-booked rows (PDNG, PENDING, HOLD, SCHD) in `upcoming`, with `upcoming_as_of` set to the sync that produced them (`None` when empty). `upcoming` is the whole list on every page, ignores the date and paging arguments, and is never counted in `total`. It is tentative and bank-dependent: rows can change or vanish before they book, nothing links them to the booked transaction, and ids change on every sync, so replace your copy instead of merging.
 - `get_connections() -> list[Connection]`
 - `sync(account_id) -> SyncResult` — decrypts the account uid locally and posts it.
 - `sync_all() -> SyncAllResult` — syncs every account that has an active session.
