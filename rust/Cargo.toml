@@ -2,7 +2,7 @@
 name = "open-banking-io"
 version = "2.0.0"
 edition = "2021"
-rust-version = "1.74"
+rust-version = "1.89"
 description = "Server-to-server client for open-banking.io with local zero-knowledge envelope decryption."
 license = "MIT"
 repository = "https://github.com/open-banking-io/clients"
@@ -17,10 +17,10 @@ name = "open_banking_io"
 
 [dependencies]
 p256 = { version = "0.14", features = ["ecdh", "pkcs8"] }
-hkdf = "0.12"
-sha2 = "0.10"
-aes-gcm = "0.10"
-base64 = "0.22"
+hkdf = "0.13"
+sha2 = "0.11"
+aes-gcm = "0.11"
+base64 = "0.23"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 ureq = { version = "3", features = ["json"] }
