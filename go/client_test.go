@@ -132,6 +132,33 @@ func TestGetTransactionsDecryptsAmountAndCreditor(t *testing.T) {
 	if tx.CreditorName != "One.com" {
 		t.Errorf("creditorName = %q, want One.com", tx.CreditorName)
 	}
+	if len(page.Items) != 1 {
+		t.Fatalf("len(items) = %d, want 1", len(page.Items))
+	}
+
+	want := readJSON(t, "expected.json")["upcomingTransaction"].(map[string]any)
+	if len(page.Upcoming) != 1 {
+		t.Fatalf("len(upcoming) = %d, want 1", len(page.Upcoming))
+	}
+	up := page.Upcoming[0]
+	if up.Amount != want["amount"] {
+		t.Errorf("upcoming amount = %q, want %v", up.Amount, want["amount"])
+	}
+	if up.CreditorName != want["creditorName"] {
+		t.Errorf("upcoming creditorName = %q, want %v", up.CreditorName, want["creditorName"])
+	}
+	if up.RemittanceInformation != want["remittanceInformation"] {
+		t.Errorf("upcoming remittance = %q, want %v", up.RemittanceInformation, want["remittanceInformation"])
+	}
+	if up.Status != "PDNG" {
+		t.Errorf("upcoming status = %q, want PDNG", up.Status)
+	}
+	if up.BookingDate != "2027-01-02" {
+		t.Errorf("upcoming bookingDate = %q, want 2027-01-02", up.BookingDate)
+	}
+	if page.UpcomingAsOf != "2026-12-01T06:00:00.000Z" {
+		t.Errorf("upcomingAsOf = %q", page.UpcomingAsOf)
+	}
 }
 
 func TestGetConnections(t *testing.T) {

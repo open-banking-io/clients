@@ -159,6 +159,9 @@ func TestGetTransactionsEmptyPage(t *testing.T) {
 	if len(page.Items) != 0 || page.Total != 0 {
 		t.Errorf("page = %+v, want empty", page)
 	}
+	if page.Upcoming == nil || len(page.Upcoming) != 0 || page.UpcomingAsOf != "" {
+		t.Errorf("upcoming = %#v, asOf = %q, want empty slice and \"\"", page.Upcoming, page.UpcomingAsOf)
+	}
 }
 
 func TestGetTransactionsDecryptErrorSurfaces(t *testing.T) {
@@ -166,6 +169,14 @@ func TestGetTransactionsDecryptErrorSurfaces(t *testing.T) {
 	f.transactions = `{"items":[{"id":"tx-1","enc":"not!base64"}],"total":1}`
 	if _, err := f.client(t).GetTransactions("acc-1", TransactionQuery{}); err == nil {
 		t.Error("expected error from undecryptable transaction ciphertext")
+	}
+}
+
+func TestGetTransactionsUpcomingDecryptErrorSurfaces(t *testing.T) {
+	f := newFakeAPI(t)
+	f.transactions = `{"items":[],"total":0,"upcoming":[{"id":"tx-1","enc":"not!base64"}],"upcomingAsOf":null}`
+	if _, err := f.client(t).GetTransactions("acc-1", TransactionQuery{}); err == nil {
+		t.Error("expected error from undecryptable upcoming ciphertext")
 	}
 }
 

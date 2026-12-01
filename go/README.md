@@ -60,6 +60,13 @@ The package name is `openbanking`. It exposes the same surface as the other SDKs
 `GetTransactions`, `GetConnections`, `Sync`, `SyncAll`. `Sync` decrypts the account's session uid
 locally and posts it, so the service can refresh from the bank without ever holding it in plaintext.
 
+`TransactionPage.Upcoming` lists the rows the bank has not booked yet (status `PDNG`, `PENDING`,
+`HOLD` or `SCHD`), decrypted like `Items`, and `UpcomingAsOf` is when the sync that produced them ran
+(`""` when the list is empty). Every page carries the whole list; `From`/`To`/`Limit`/`Offset` don't
+apply and the rows are never part of `Items` or `Total`. They are tentative and bank-dependent: a
+row can change or disappear before it books, nothing links it to the transaction it becomes, and ids
+change on every sync, so replace your copy rather than merge it.
+
 A refused `Sync` returns a `*SyncError`; `SyncAll` reports per-account refusals in `Failures`. Branch on
 `Reason` (`ReasonReconnectNeeded`, `ReasonPsuPresentRequired`, …), never on the status. Both re-read
 the account and retry once on `uid_outdated`, the answer to a uid a renewal replaced.

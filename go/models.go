@@ -63,6 +63,13 @@ type Transaction struct {
 type TransactionPage struct {
 	Items []Transaction
 	Total int64
+	// Upcoming lists the rows the bank has not booked yet. They are tentative and bank-dependent:
+	// a row can change or disappear before it books, and ids change on every sync, so replace
+	// your copy rather than merge it. They are never part of Items or Total, and every page
+	// carries the whole list.
+	Upcoming []Transaction
+	// UpcomingAsOf is when the sync that produced Upcoming ran (ISO-8601), or "" when there is none.
+	UpcomingAsOf string
 }
 
 // TransactionQuery holds the optional filters for a transactions page.
@@ -164,8 +171,10 @@ type balanceWire struct {
 }
 
 type transactionPageWire struct {
-	Items []transactionWire `json:"items"`
-	Total int64             `json:"total"`
+	Items        []transactionWire `json:"items"`
+	Total        int64             `json:"total"`
+	Upcoming     []transactionWire `json:"upcoming"`
+	UpcomingAsOf string            `json:"upcomingAsOf"`
 }
 
 type transactionWire struct {
