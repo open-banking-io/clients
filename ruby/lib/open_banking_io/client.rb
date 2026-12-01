@@ -103,7 +103,13 @@ module OpenBankingIO
 
       page = get_json("api/accounts/#{account_id}/transactions", params)
       items = (page["items"] || []).map { |t| map_transaction(t) }
-      TransactionPage.new(items: items, total: page["total"] || 0)
+      upcoming = (page["upcoming"] || []).map { |t| map_transaction(t) }
+      TransactionPage.new(
+        items: items,
+        total: page["total"] || 0,
+        upcoming: upcoming,
+        upcoming_as_of: page["upcomingAsOf"]
+      )
     end
 
     # Lists the user's bank connections.

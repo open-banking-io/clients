@@ -48,7 +48,12 @@ client = OpenBankingIO::Client.new(
 ## API
 
 - `get_accounts` → `Array<Account>` — decrypts each account's envelope, display name and balances.
-- `get_transactions(account_id, from: nil, to: nil, limit: nil, offset: nil)` → `TransactionPage`
+- `get_transactions(account_id, from: nil, to: nil, limit: nil, offset: nil)` → `TransactionPage` —
+  `items` and `total` are the booked statement. `upcoming` holds the rows the bank lists as not
+  booked yet (pending, on hold, scheduled) and `upcoming_as_of` the ISO-8601 time of the sync that
+  produced them (nil when empty). Upcoming rows are tentative and bank-dependent: they can change or
+  disappear before they book, are never part of `items`/`total`, arrive in full on every page, and get
+  new ids on every sync, so replace your copy rather than merge it.
 - `get_connections` → `Array<Connection>`
 - `sync(account_id)` → `SyncResult` — decrypts the account uid locally and posts it.
 - `sync_all` → `SyncAllResult` — syncs every account that has an active session.
