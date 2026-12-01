@@ -3,6 +3,7 @@ package app
 import (
 	"flag"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/open-banking-io/clients/cli/internal/ui"
@@ -57,7 +58,7 @@ func (a *App) transactions(args []string) error {
 
 func transactionsTable(page openbanking.TransactionPage) ui.Table {
 	t := ui.Table{Headers: []string{"DATE", "AMOUNT", "CUR", "COUNTERPARTY", "INFO", "STATUS"}}
-	for _, tx := range page.Items {
+	for _, tx := range slices.Concat(page.Items, page.Upcoming) {
 		amt := signedAmount(tx)
 		t.Rows = append(t.Rows, []ui.Cell{
 			{Text: dash(transactionDate(tx))},
@@ -69,6 +70,9 @@ func transactionsTable(page openbanking.TransactionPage) ui.Table {
 		})
 	}
 	t.Note = fmt.Sprintf("%d shown, %d total", len(page.Items), page.Total)
+	if len(page.Upcoming) > 0 {
+		t.Note += fmt.Sprintf("; %d upcoming as of %s (tentative)", len(page.Upcoming), page.UpcomingAsOf)
+	}
 	return t
 }
 
@@ -83,19 +87,27 @@ type transactionView struct {
 }
 
 type transactionsPageView struct {
-	Items []transactionView `json:"items"`
-	Shown int               `json:"shown"`
-	Total int64             `json:"total"`
+	Items        []transactionView `json:"items"`
+	Shown        int               `json:"shown"`
+	Total        int64             `json:"total"`
+	Upcoming     []transactionView `json:"upcoming"`
+	UpcomingAsOf string            `json:"upcomingAsOf,omitempty"`
 }
 
 func transactionsView(page openbanking.TransactionPage) transactionsPageView {
-	view := transactionsPageView{
-		Items: make([]transactionView, 0, len(page.Items)),
-		Shown: len(page.Items),
-		Total: page.Total,
+	return transactionsPageView{
+		Items:        transactionViews(page.Items),
+		Shown:        len(page.Items),
+		Total:        page.Total,
+		Upcoming:     transactionViews(page.Upcoming),
+		UpcomingAsOf: page.UpcomingAsOf,
 	}
-	for _, tx := range page.Items {
-		view.Items = append(view.Items, transactionView{
+}
+
+func transactionViews(txs []openbanking.Transaction) []transactionView {
+	views := make([]transactionView, 0, len(txs))
+	for _, tx := range txs {
+		views = append(views, transactionView{
 			ID:           tx.ID,
 			Date:         transactionDate(tx),
 			Amount:       signedAmount(tx),
@@ -105,7 +117,7 @@ func transactionsView(page openbanking.TransactionPage) transactionsPageView {
 			Status:       tx.Status,
 		})
 	}
-	return view
+	return views
 }
 
 // isDebit reports whether the indicator is a debit, tolerant of case and surrounding whitespace —

@@ -127,6 +127,11 @@ func TestTransactionsCommandRendersSignedAmountAndCounterparty(t *testing.T) {
 	if !strings.Contains(got, "2026-06-08") {
 		t.Errorf("expected booking date 2026-06-08\n--- output ---\n%s", got)
 	}
+	for _, want := range []string{"-1250.00", "Husleje januar", "PDNG", "1 upcoming as of 2026-12-01T06:00:00.12345+00:00 (tentative)"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("expected upcoming %q\n--- output ---\n%s", want, got)
+		}
+	}
 }
 
 func TestTransactionsCommandRequiresAccountID(t *testing.T) {
