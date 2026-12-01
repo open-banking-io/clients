@@ -45,5 +45,24 @@
     "balanceAfterCurrency": "DKK",
     "rawJson": "{\"id\":\"txn-1\"}"
   },
+  "upcomingTransaction": {
+    "amount": "1250.00",
+    "creditorName": "Boligforening",
+    "creditorIban": null,
+    "creditorBban": null,
+    "creditorAgentBic": null,
+    "debtorName": null,
+    "debtorIban": null,
+    "debtorBban": null,
+    "debtorAgentBic": null,
+    "remittanceInformation": "Husleje januar",
+    "note": null,
+    "referenceNumber": null,
+    "exchangeRate": null,
+    "merchantCategoryCode": null,
+    "balanceAfter": null,
+    "balanceAfterCurrency": null,
+    "rawJson": "{\"id\":\"txn-2\"}"
+  },
   "accountId": "11111111-1111-4111-8111-111111111111"
 }

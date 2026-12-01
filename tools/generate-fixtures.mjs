@@ -10,7 +10,7 @@
 // The SDKs verify by decrypting to the committed `expected.json`, not by byte-equality.
 
 import { createHash, webcrypto as crypto } from 'node:crypto';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
@@ -51,11 +51,17 @@ async function encryptEnvelope(recipientPubRaw, obj) {
 }
 
 const main = async () => {
-  // --- test keypair ---
-  const kp = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
-  const privatePkcs8 = b64(new Uint8Array(await crypto.subtle.exportKey('pkcs8', kp.privateKey)));
-  const publicRaw = new Uint8Array(await crypto.subtle.exportKey('raw', kp.publicKey));
-  const publicRawB64 = b64(publicRaw);
+  // --- test keypair: the committed one, so fingerprints written into tests stay valid ---
+  const keypairPath = join(FIX, 'keypair.json');
+  let privatePkcs8, publicRawB64;
+  if (existsSync(keypairPath)) {
+    ({ privateKeyPkcs8B64: privatePkcs8, publicKeyRawB64: publicRawB64 } = JSON.parse(readFileSync(keypairPath, 'utf8')));
+  } else {
+    const kp = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
+    privatePkcs8 = b64(new Uint8Array(await crypto.subtle.exportKey('pkcs8', kp.privateKey)));
+    publicRawB64 = b64(new Uint8Array(await crypto.subtle.exportKey('raw', kp.publicKey)));
+  }
+  const publicRaw = new Uint8Array(Buffer.from(publicRawB64, 'base64'));
 
   // --- plaintext payloads (the exact field contracts the backend encrypts) ---
   const expected = {
@@ -72,6 +78,12 @@ const main = async () => {
       debtorName: null, debtorIban: null, debtorBban: null, debtorAgentBic: null,
       remittanceInformation: 'One.com', note: null, referenceNumber: null, exchangeRate: null,
       merchantCategoryCode: '4816', balanceAfter: '633.90', balanceAfterCurrency: 'DKK', rawJson: '{"id":"txn-1"}',
+    },
+    upcomingTransaction: {
+      amount: '1250.00', creditorName: 'Boligforening', creditorIban: null, creditorBban: null, creditorAgentBic: null,
+      debtorName: null, debtorIban: null, debtorBban: null, debtorAgentBic: null,
+      remittanceInformation: 'Husleje januar', note: null, referenceNumber: null, exchangeRate: null,
+      merchantCategoryCode: null, balanceAfter: null, balanceAfterCurrency: null, rawJson: '{"id":"txn-2"}',
     },
   };
 
@@ -132,19 +144,23 @@ const main = async () => {
     uidEnc: await encryptEnvelope(publicRaw, expected.uid),
   }];
 
+  const transactionWire = async (id, status, bookingDate, transactionDate, plaintext) => ({
+    id,
+    amount: 0, currency: 'DKK', creditDebitIndicator: 'DBIT', status,
+    bookingDate, valueDate: null, transactionDate,
+    creditorName: null, creditorIban: null, debtorName: null, debtorIban: null,
+    remittanceInformation: null, bankTransactionCode: null,
+    balanceAfterTransaction: null, balanceAfterCurrency: null,
+    merchantCategoryCode: null, creditorAgentBic: null, debtorAgentBic: null,
+    referenceNumber: null, exchangeRate: null, note: null,
+    enc: await encryptEnvelope(publicRaw, plaintext),
+  });
+
   const transactionsResponse = {
-    items: [{
-      id: '33333333-3333-4333-8333-333333333333',
-      amount: 0, currency: 'DKK', creditDebitIndicator: 'DBIT', status: 'BOOK',
-      bookingDate: '2026-06-08', valueDate: null, transactionDate: '2026-06-08',
-      creditorName: null, creditorIban: null, debtorName: null, debtorIban: null,
-      remittanceInformation: null, bankTransactionCode: null,
-      balanceAfterTransaction: null, balanceAfterCurrency: null,
-      merchantCategoryCode: null, creditorAgentBic: null, debtorAgentBic: null,
-      referenceNumber: null, exchangeRate: null, note: null,
-      enc: await encryptEnvelope(publicRaw, expected.transaction),
-    }],
+    items: [await transactionWire('33333333-3333-4333-8333-333333333333', 'BOOK', '2026-06-08', '2026-06-08', expected.transaction)],
     total: 1,
+    upcoming: [await transactionWire('44444444-4444-4444-8444-444444444444', 'PDNG', '2027-01-02', null, expected.upcomingTransaction)],
+    upcomingAsOf: '2026-12-01T06:00:00.000Z',
   };
 
   const connectionsResponse = [{
