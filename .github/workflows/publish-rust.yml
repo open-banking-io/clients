@@ -29,7 +29,7 @@ jobs:
           echo "tag=$TAG_VERSION manifest=$MANIFEST_VERSION"
           [ "$TAG_VERSION" = "$MANIFEST_VERSION" ] || { echo "::error::tag $TAG_VERSION != manifest $MANIFEST_VERSION"; exit 1; }
 
-      - uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # stable
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
       - run: cargo test
 
       - name: Authenticate to crates.io (trusted publishing)

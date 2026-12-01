@@ -1,7 +1,11 @@
 version: 2
 updates:
   - package-ecosystem: github-actions
-    directory: /
+    directories:
+      - /
+      - /.github/actions/*
+      - /n8n/.github/workflows
+      - /zapier/.github/workflows
     schedule:
       interval: weekly
     groups:
@@ -17,7 +21,10 @@ updates:
         update-types: ['version-update:semver-major']
 
   - package-ecosystem: npm
-    directory: /node
+    directories:
+      - /node
+      - /n8n
+      - /zapier
     schedule:
       interval: weekly
     ignore:
