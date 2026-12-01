@@ -59,6 +59,15 @@ public class ClientIntegrationTests
         Assert.Equal("DBIT", t.CreditDebitIndicator);   // structural, plaintext
         Assert.Equal("4816", t.MerchantCategoryCode);
         Assert.Equal(new DateOnly(2026, 6, 8), t.BookingDate);
+
+        var u = Assert.Single(page.Upcoming);
+        Assert.Equal(1250.00m, u.Amount);
+        Assert.Equal("Boligforening", u.CreditorName);
+        Assert.Equal("Husleje januar", u.RemittanceInformation);
+        Assert.Equal("PDNG", u.Status);
+        Assert.Equal(new DateOnly(2027, 1, 2), u.BookingDate);
+        Assert.Null(u.TransactionDate);
+        Assert.Equal(new DateTimeOffset(2026, 12, 1, 6, 0, 0, TimeSpan.Zero), page.UpcomingAsOf);
     }
 
     [Fact]

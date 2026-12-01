@@ -234,6 +234,36 @@ public class BranchCoverageTests
         var page = await client.GetTransactionsAsync(AccountId);
         Assert.Empty(page.Items);
         Assert.Equal(0, page.Total);
+        Assert.Empty(page.Upcoming);
+        Assert.Null(page.UpcomingAsOf);
+    }
+
+    [Fact]
+    public async Task GetTransactions_Null_Upcoming_Returns_Empty_List()
+    {
+        var (apiKey, privateKey) = Creds();
+        using var server = new MockServer(apiKey) { TransactionsJson = """{"items":[],"total":0,"upcoming":null,"upcomingAsOf":null}""" };
+        using var client = new OpenBankingClient(server.BaseUrl, apiKey, privateKey);
+
+        var page = await client.GetTransactionsAsync(AccountId);
+        Assert.Empty(page.Upcoming);
+        Assert.Null(page.UpcomingAsOf);
+    }
+
+    [Theory]
+    [InlineData("items")]
+    [InlineData("upcoming")]
+    public async Task GetTransactions_Bad_Envelope_Throws_Format(string list)
+    {
+        var (apiKey, privateKey) = Creds();
+        const string bad = """[{"id":"x","currency":"DKK","creditDebitIndicator":"DBIT","enc":"AQ=="}]""";
+        var json = list == "items"
+            ? $$"""{"items":{{bad}},"total":1,"upcoming":[]}"""
+            : $$"""{"items":[],"total":0,"upcoming":{{bad}}}""";
+        using var server = new MockServer(apiKey) { TransactionsJson = json };
+        using var client = new OpenBankingClient(server.BaseUrl, apiKey, privateKey);
+
+        await Assert.ThrowsAsync<FormatException>(() => client.GetTransactionsAsync(AccountId));
     }
 
     // ---- Null / empty ciphertext decrypt paths --------------------------------------------------
