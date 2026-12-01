@@ -125,7 +125,8 @@ export class OpenBankingClient {
     );
 
     const items = await Promise.all((page.items ?? []).map((t) => this.mapTransaction(t)));
-    return { items, total: page.total };
+    const upcoming = await Promise.all((page.upcoming ?? []).map((t) => this.mapTransaction(t)));
+    return { items, total: page.total, upcoming, upcomingAsOf: page.upcomingAsOf ?? null };
   }
 
   /** Lists the user's bank connections. */

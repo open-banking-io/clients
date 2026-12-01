@@ -66,6 +66,14 @@ export interface Transaction {
 export interface TransactionPage {
   items: Transaction[];
   total: number;
+  /**
+   * Rows the bank lists as not booked yet. Tentative and bank-dependent: a row can change or
+   * disappear before it books, and ids change on every sync, so replace your copy rather than
+   * merge. Not part of `items` or `total`; the whole list comes on every page.
+   */
+  upcoming: Transaction[];
+  /** When the sync that produced `upcoming` ran, or `null` when the list is empty. */
+  upcomingAsOf: string | null;
 }
 
 /** A bank connection (consent). */
@@ -223,6 +231,8 @@ export interface BalanceWire {
 export interface TransactionPageWire {
   items: TransactionWire[];
   total: number;
+  upcoming?: TransactionWire[];
+  upcomingAsOf?: string | null;
 }
 
 export interface TransactionWire {

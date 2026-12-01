@@ -38,6 +38,12 @@ for (const account of await client.getAccounts()) {
 await client.sync(accountId);
 ```
 
+`page.upcoming` holds the rows the bank lists as not booked yet (pending, on hold or scheduled),
+decrypted like `page.items`, and `page.upcomingAsOf` is when the sync that produced them ran (`null`
+when the list is empty). They are tentative and bank-dependent: a row can change or disappear before
+it books, and ids change on every sync, so replace your copy rather than merge. They are never part
+of `items` or `total`, and every page carries the whole list regardless of `from`/`to`/`limit`/`offset`.
+
 Or construct it explicitly:
 
 ```ts

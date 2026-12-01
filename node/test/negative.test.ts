@@ -48,6 +48,20 @@ describe("envelope decryption — malformed input", () => {
   });
 });
 
+describe("client — bad transaction envelopes", () => {
+  it.each(["items", "upcoming"] as const)("rejects a bad envelope in %s", async (field) => {
+    const body = readJson<Record<"items" | "upcoming", { enc: string }[]>>("api/transactions.json");
+    body[field][0]!.enc = bytesToBase64(new Uint8Array(10).fill(0x01));
+    const client = new OpenBankingClient({
+      apiBaseUrl: "http://example.test",
+      apiKey: "any-key",
+      privateKeyPkcs8: PRIVATE_KEY,
+      fetch: () => Promise.resolve(Response.json(body)),
+    });
+    await expect(client.getTransactions("any-account")).rejects.toThrow(/invalid or unsupported/i);
+  });
+});
+
 describe("private key import — malformed input", () => {
   it("rejects a non-base64 / garbage PKCS#8 key", async () => {
     await expect(importPrivateKey("not-a-real-key")).rejects.toThrow();
