@@ -10,7 +10,7 @@
 // The SDKs verify by decrypting to the committed `expected.json`, not by byte-equality.
 
 import { createHash, webcrypto as crypto } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
@@ -51,16 +51,9 @@ async function encryptEnvelope(recipientPubRaw, obj) {
 }
 
 const main = async () => {
-  // --- test keypair: the committed one, so fingerprints written into tests stay valid ---
-  const keypairPath = join(FIX, 'keypair.json');
-  let privatePkcs8, publicRawB64;
-  if (existsSync(keypairPath)) {
-    ({ privateKeyPkcs8B64: privatePkcs8, publicKeyRawB64: publicRawB64 } = JSON.parse(readFileSync(keypairPath, 'utf8')));
-  } else {
-    const kp = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
-    privatePkcs8 = b64(new Uint8Array(await crypto.subtle.exportKey('pkcs8', kp.privateKey)));
-    publicRawB64 = b64(new Uint8Array(await crypto.subtle.exportKey('raw', kp.publicKey)));
-  }
+  // --- test keypair (the committed one: tests hard-code its fingerprint) ---
+  const { privateKeyPkcs8B64: privatePkcs8, publicKeyRawB64: publicRawB64 } =
+    JSON.parse(readFileSync(join(FIX, 'keypair.json'), 'utf8'));
   const publicRaw = new Uint8Array(Buffer.from(publicRawB64, 'base64'));
 
   // --- plaintext payloads (the exact field contracts the backend encrypts) ---
@@ -160,7 +153,7 @@ const main = async () => {
     items: [await transactionWire('33333333-3333-4333-8333-333333333333', 'BOOK', '2026-06-08', '2026-06-08', expected.transaction)],
     total: 1,
     upcoming: [await transactionWire('44444444-4444-4444-8444-444444444444', 'PDNG', '2027-01-02', null, expected.upcomingTransaction)],
-    upcomingAsOf: '2026-12-01T06:00:00.000Z',
+    upcomingAsOf: '2026-12-01T06:00:00.12345+00:00',
   };
 
   const connectionsResponse = [{

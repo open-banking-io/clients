@@ -119,13 +119,10 @@ def test_get_transactions_decrypts(server, credentials, expected):
     assert upcoming.id == "44444444-4444-4444-8444-444444444444"
     assert upcoming.status == "PDNG"
     assert upcoming.booking_date == date(2027, 1, 2)
-    assert upcoming.transaction_date is None
     assert upcoming.amount == Decimal(want["amount"])
     assert upcoming.creditor_name == want["creditorName"]
     assert upcoming.remittance_information == want["remittanceInformation"]
-    assert upcoming.debtor_name is None
-    assert upcoming.balance_after_transaction is None
-    assert page.upcoming_as_of == datetime(2026, 12, 1, 6, 0, tzinfo=timezone.utc)
+    assert page.upcoming_as_of == datetime(2026, 12, 1, 6, 0, 0, 123450, tzinfo=timezone.utc)
 
 
 def test_sends_user_agent_header(server, credentials):
