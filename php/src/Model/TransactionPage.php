@@ -16,7 +16,7 @@ final class TransactionPage
 {
     /**
      * @param Transaction[] $items
-     * @param Transaction[] $upcoming not yet booked; the whole list on every page
+     * @param Transaction[] $upcoming
      * @param ?string $upcomingAsOf when the sync that produced $upcoming ran, or null when it is empty
      */
     public function __construct(

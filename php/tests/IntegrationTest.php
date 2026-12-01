@@ -91,7 +91,7 @@ final class IntegrationTest extends TestCase
         self::assertSame('PDNG', $upcoming->status);
         self::assertSame('2027-01-02', $upcoming->bookingDate);
         self::assertNull($upcoming->transactionDate);
-        self::assertSame('2026-12-01T06:00:00.000Z', $page->upcomingAsOf);
+        self::assertSame('2026-12-01T06:00:00.12345+00:00', $page->upcomingAsOf);
     }
 
     public function testGetConnections(): void

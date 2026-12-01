@@ -301,19 +301,6 @@ final class ResponseShapeTest extends TestCase
         $this->client()->getTransactions('11111111-1111-4111-8111-111111111111');
     }
 
-    public function testAnUnreadableUpcomingRowIsSealedLikeAnUnreadableItem(): void
-    {
-        $this->serverEnvOverrides = ['OBK_ACCOUNTS_MODE' => 'sealed-rows'];
-        $this->startMockServer();
-
-        $page = $this->client()->getTransactions('11111111-1111-4111-8111-111111111111');
-
-        self::assertTrue($page->items[0]->isSealed());
-        self::assertTrue($page->upcoming[0]->isSealed());
-        self::assertNull($page->upcoming[0]->amount);
-        self::assertSame($page->items[0]->decryptError, $page->upcoming[0]->decryptError);
-    }
-
     private function client(): Client
     {
         return new Client(

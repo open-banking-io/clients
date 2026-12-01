@@ -67,7 +67,7 @@ public class ClientIntegrationTests
         Assert.Equal("PDNG", u.Status);
         Assert.Equal(new DateOnly(2027, 1, 2), u.BookingDate);
         Assert.Null(u.TransactionDate);
-        Assert.Equal(new DateTimeOffset(2026, 12, 1, 6, 0, 0, TimeSpan.Zero), page.UpcomingAsOf);
+        Assert.Equal(new DateTimeOffset(2026, 12, 1, 6, 0, 0, TimeSpan.Zero).AddTicks(1_234_500), page.UpcomingAsOf);
     }
 
     [Fact]

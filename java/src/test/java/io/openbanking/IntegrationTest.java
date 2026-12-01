@@ -152,7 +152,7 @@ class IntegrationTest {
     assertEquals(0, new BigDecimal((String) expected.get("amount")).compareTo(u.amount()));
     assertEquals(expected.get("creditorName"), u.creditorName());
     assertEquals(expected.get("remittanceInformation"), u.remittanceInformation());
-    assertEquals("2026-12-01T06:00:00.000Z", page.upcomingAsOf());
+    assertEquals("2026-12-01T06:00:00.12345+00:00", page.upcomingAsOf());
   }
 
   @Test

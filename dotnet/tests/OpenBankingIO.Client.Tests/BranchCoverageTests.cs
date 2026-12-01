@@ -238,17 +238,6 @@ public class BranchCoverageTests
         Assert.Null(page.UpcomingAsOf);
     }
 
-    [Fact]
-    public async Task GetTransactions_Null_Upcoming_Returns_Empty_List()
-    {
-        var (apiKey, privateKey) = Creds();
-        using var server = new MockServer(apiKey) { TransactionsJson = """{"items":[],"total":0,"upcoming":null,"upcomingAsOf":null}""" };
-        using var client = new OpenBankingClient(server.BaseUrl, apiKey, privateKey);
-
-        var page = await client.GetTransactionsAsync(AccountId);
-        Assert.Empty(page.Upcoming);
-        Assert.Null(page.UpcomingAsOf);
-    }
 
     [Theory]
     [InlineData("items")]

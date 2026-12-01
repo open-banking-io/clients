@@ -115,7 +115,7 @@ describe("integration against a mock API", () => {
     const page = await client().getTransactions("11111111-1111-4111-8111-111111111111");
     expect(page.total).toBe(1);
     expect(page.items).toHaveLength(1);
-    expect(page.upcomingAsOf).toBe("2026-12-01T06:00:00.000Z");
+    expect(page.upcomingAsOf).toBe("2026-12-01T06:00:00.12345+00:00");
     expect(page.upcoming).toHaveLength(1);
     const u = page.upcoming[0]!;
     expect(u.id).toBe("44444444-4444-4444-8444-444444444444");

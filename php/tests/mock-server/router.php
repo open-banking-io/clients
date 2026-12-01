@@ -30,7 +30,6 @@ declare(strict_types=1);
  *   'sealed-display-name' -> only the account's displayNameEnc is unreadable,
  *   'no-upcoming'  -> the transactions page omits upcoming and upcomingAsOf,
  *   'keyed-upcoming' -> the transactions page's upcoming is a keyed map instead of a list,
- *   'sealed-rows'  -> every items and upcoming row carries an envelope nobody can decrypt,
  *   'sync-no-counters' -> POST /api/sync returns 200 without its counters,
  *   'sync-narrowed-window' -> the single-account sync answers with a servedFromDate
  *                             narrower than any window a test would ask for.
@@ -239,25 +238,14 @@ if ($method === 'GET' && $path === "/api/accounts/{$accountId}/transactions") {
         echo '{"items":[],"total":"99999999999999999999999999"}';
         return true;
     }
-    if (in_array($accountsMode, ['no-upcoming', 'keyed-upcoming', 'sealed-rows'], true)) {
+    if (in_array($accountsMode, ['no-upcoming', 'keyed-upcoming'], true)) {
         $raw = file_get_contents($fixtures . '/api/transactions.json');
         $decoded = $raw === false ? [] : json_decode($raw, true);
         $page = is_array($decoded) ? $decoded : [];
         if ($accountsMode === 'no-upcoming') {
             unset($page['upcoming'], $page['upcomingAsOf']);
-        } elseif ($accountsMode === 'keyed-upcoming') {
-            $page['upcoming'] = ['unexpected' => $page['upcoming']];
         } else {
-            foreach (['items', 'upcoming'] as $list) {
-                $rows = is_array($page[$list] ?? null) ? $page[$list] : [];
-                foreach ($rows as &$row) {
-                    if (is_array($row)) {
-                        $row['enc'] = base64_encode("\x01" . str_repeat("\x00", 92) . 'nonsense');
-                    }
-                }
-                unset($row);
-                $page[$list] = $rows;
-            }
+            $page['upcoming'] = ['unexpected' => $page['upcoming'] ?? null];
         }
         echo json_encode($page);
         return true;

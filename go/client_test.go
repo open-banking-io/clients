@@ -125,15 +125,15 @@ func TestGetTransactionsDecryptsAmountAndCreditor(t *testing.T) {
 	if page.Total != 1 {
 		t.Fatalf("total = %d, want 1", page.Total)
 	}
+	if len(page.Items) != 1 {
+		t.Fatalf("len(items) = %d, want 1", len(page.Items))
+	}
 	tx := page.Items[0]
 	if tx.Amount != "194.23" {
 		t.Errorf("amount = %q, want 194.23", tx.Amount)
 	}
 	if tx.CreditorName != "One.com" {
 		t.Errorf("creditorName = %q, want One.com", tx.CreditorName)
-	}
-	if len(page.Items) != 1 {
-		t.Fatalf("len(items) = %d, want 1", len(page.Items))
 	}
 
 	want := readJSON(t, "expected.json")["upcomingTransaction"].(map[string]any)
@@ -156,7 +156,7 @@ func TestGetTransactionsDecryptsAmountAndCreditor(t *testing.T) {
 	if up.BookingDate != "2027-01-02" {
 		t.Errorf("upcoming bookingDate = %q, want 2027-01-02", up.BookingDate)
 	}
-	if page.UpcomingAsOf != "2026-12-01T06:00:00.000Z" {
+	if page.UpcomingAsOf != "2026-12-01T06:00:00.12345+00:00" {
 		t.Errorf("upcomingAsOf = %q", page.UpcomingAsOf)
 	}
 }

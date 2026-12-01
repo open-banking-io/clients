@@ -57,7 +57,7 @@ RSpec.describe OpenBankingIO::Client do
     page = build_client.get_transactions(account_id, limit: 50)
     expect(page.total).to eq(1)
     expect(page.items.length).to eq(1)
-    expect(page.upcoming_as_of).to eq("2026-12-01T06:00:00.000Z")
+    expect(page.upcoming_as_of).to eq("2026-12-01T06:00:00.12345+00:00")
 
     expected = load_fixture("expected.json")["upcomingTransaction"]
     upcoming = page.upcoming.first

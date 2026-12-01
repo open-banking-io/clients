@@ -179,7 +179,7 @@ fn get_transactions_decrypts_amount_and_creditor() {
     assert_eq!(u.booking_date.as_deref(), Some("2027-01-02"));
     assert_eq!(
         page.upcoming_as_of.as_deref(),
-        Some("2026-12-01T06:00:00.000Z")
+        Some("2026-12-01T06:00:00.12345+00:00")
     );
 }
 

@@ -180,8 +180,7 @@ final class Client
     }
 
     /**
-     * Returns a page of an account's statement, newest first, with decrypted fields, plus the
-     * whole list of not-yet-booked rows in $upcoming, which from/to/limit/offset do not narrow.
+     * Returns a page of an account's statement, newest first, with decrypted fields.
      *
      * @param array{from?: string, to?: string, limit?: int|string, offset?: int|string} $opts
      */
