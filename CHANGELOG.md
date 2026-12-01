@@ -36,6 +36,8 @@ Detailed, auto-generated notes for every release live on the
   every sync, so replace your copy instead of merging. Against an older server the list is empty.
   **Breaking for Rust only:** `TransactionPage` is now `#[non_exhaustive]`, so it can no longer be
   built with a struct literal outside the crate.
+- Python 2.1.0: on Python 3.10, timestamps with a fraction of other than 3 or 6 digits (the service
+  trims trailing zeros) no longer raise, in `get_connections` as well as `get_transactions`.
 
 ### 2026-09
 
