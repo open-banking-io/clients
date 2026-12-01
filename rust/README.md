@@ -11,7 +11,7 @@ client-side decryption of the zero-knowledge data envelopes with your exported p
 
 ```toml
 [dependencies]
-open-banking-io = "0.2"
+open-banking-io = "2"
 ```
 
 ```rust

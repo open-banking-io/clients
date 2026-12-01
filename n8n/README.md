@@ -37,7 +37,7 @@ In n8n, go to **Settings → Community Nodes → Install** and enter:
 ### Manual / development
 
 ```bash
-npm install
+npm install --ignore-scripts
 npm run build
 # then link into your n8n custom extensions folder (~/.n8n/custom)
 ```

@@ -6,6 +6,7 @@ updates:
       - /.github/actions/*
       - /n8n/.github/workflows
       - /zapier/.github/workflows
+      - /erpnext/.github/workflows
     schedule:
       interval: weekly
     groups:
@@ -30,6 +31,8 @@ updates:
     ignore:
       - dependency-name: '*'
         update-types: ['version-update:semver-major']
+      - dependency-name: n8n-workflow
+        update-types: ['version-update:semver-minor']
 
   - package-ecosystem: pip
     directory: /python
