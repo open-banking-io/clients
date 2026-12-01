@@ -13,7 +13,7 @@ client-side decryption of the zero-knowledge data envelopes with your exported p
 <dependency>
   <groupId>io.open-banking</groupId>
   <artifactId>open-banking-io-client</artifactId>
-  <version>0.2.1</version>
+  <version>2.1.0</version>
 </dependency>
 ```
 
