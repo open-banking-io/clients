@@ -76,7 +76,7 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         if: ${{ env.PACKAGE != 'go' && env.PACKAGE != 'php' && env.PACKAGE != 'cli' }}
         with:
-          node-version: 20
+          node-version: 24
 
       - name: Verify the manifest is already at the target version
         if: ${{ env.PACKAGE != 'go' && env.PACKAGE != 'php' && env.PACKAGE != 'cli' }}
