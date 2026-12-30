@@ -37,7 +37,7 @@ jobs:
         with:
           dotnet-version: 8.0.x
       - run: dotnet test dotnet/ -c Release --collect:"XPlat Code Coverage" --settings dotnet/coverlet.runsettings
-      - uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+      - uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         with:
           files: dotnet/tests/OpenBankingIO.Client.Tests/TestResults/**/coverage.cobertura.xml
           flags: dotnet
@@ -50,14 +50,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
       - run: npm ci
         working-directory: node
       - run: npm run coverage
         working-directory: node
-      - uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+      - uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         with:
           files: node/coverage/cobertura-coverage.xml
           flags: node
@@ -77,7 +77,7 @@ jobs:
         working-directory: python
       - run: pytest --cov=open_banking_io --cov-report=xml
         working-directory: python
-      - uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+      - uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         with:
           files: python/coverage.xml
           flags: python
@@ -93,12 +93,12 @@ jobs:
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           components: llvm-tools-preview
-      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+      - uses: taiki-e/install-action@fa9a24974447b01f323a039fb99616ba813a2037 # v2.91.10
         with:
           tool: cargo-llvm-cov
       - run: cargo llvm-cov --cobertura --output-path cobertura.xml
         working-directory: rust
-      - uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+      - uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         with:
           files: rust/cobertura.xml
           flags: rust
@@ -120,7 +120,7 @@ jobs:
           go install github.com/boumenot/gocover-cobertura@v1.5.0
           "$(go env GOPATH)/bin/gocover-cobertura" < coverage.out > coverage.xml
         working-directory: go
-      - uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+      - uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         with:
           files: go/coverage.xml
           flags: go
@@ -140,7 +140,7 @@ jobs:
           cache: maven
       - run: mvn -B verify
         working-directory: java
-      - uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+      - uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         with:
           files: java/target/site/jacoco/jacoco.xml
           flags: java
@@ -153,14 +153,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: ruby/setup-ruby@13841a643d859a0b8166ebb0211afbf488121be4 # v1
+      - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1
         with:
           ruby-version: '3.3'
           bundler-cache: true
           working-directory: ruby
       - run: bundle exec rspec
         working-directory: ruby
-      - uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+      - uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         with:
           files: ruby/coverage/coverage.xml
           flags: ruby
@@ -173,7 +173,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
         with:
           php-version: '8.3'
           extensions: openssl, curl, json
@@ -182,7 +182,7 @@ jobs:
         working-directory: php
       - run: vendor/bin/phpunit --coverage-cobertura=coverage/cobertura.xml
         working-directory: php
-      - uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+      - uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         with:
           files: php/coverage/cobertura.xml
           flags: php
@@ -202,7 +202,7 @@ jobs:
         working-directory: beancount
       - run: pytest --cov=beancount_openbanking_io --cov-report=xml
         working-directory: beancount
-      - uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+      - uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         with:
           files: beancount/coverage.xml
           flags: beancount
