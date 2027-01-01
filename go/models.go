@@ -137,7 +137,7 @@ type CredentialsBundle struct {
 	APIKey        string        `json:"apiKey"`
 	EncryptionKey EncryptionKey `json:"encryptionKey"`
 	// EncryptionKeyV3 opens rows in the post-quantum v3 format. Empty until your account uses v3.
-	EncryptionKeyV3 string `json:"encryptionKeyV3"`
+	EncryptionKeyV3 string `json:"encryptionKeyV3,omitempty"`
 }
 
 // EncryptionKey holds the base64 PKCS#8 encryption private key from a credentials bundle.

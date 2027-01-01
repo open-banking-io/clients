@@ -176,15 +176,15 @@ func FromBundle(bundle CredentialsBundle, httpClient *http.Client) (*Client, err
 	if strings.TrimSpace(bundle.APIKey) == "" {
 		return nil, fmt.Errorf("the credentials bundle has no apiKey")
 	}
+	if strings.TrimSpace(bundle.EncryptionKey.PrivateKey+bundle.EncryptionKeyV3) == "" {
+		return nil, fmt.Errorf("the credentials bundle has no encryption private key")
+	}
 	if strings.TrimSpace(bundle.APIBaseURL) == "" {
 		return nil, fmt.Errorf("apiBaseUrl is required")
 	}
 	k, err := loadKeys(bundle.EncryptionKey.PrivateKey, bundle.EncryptionKeyV3)
 	if err != nil {
 		return nil, err
-	}
-	if k == (keys{}) {
-		return nil, fmt.Errorf("the credentials bundle has no encryption private key")
 	}
 	c := newClient(bundle.APIBaseURL, bundle.APIKey, k, httpClient)
 	c.user = bundle.User
@@ -496,20 +496,35 @@ func (c *Client) getAccountWires() ([]accountWire, error) {
 
 func (c *Client) decryptUid(a *accountWire) (string, error) {
 	var dec uidEnc
-	if _, err := c.keys.decryptTo(typeUid, a.ID, a.UidEnc, &dec); err != nil {
+	sealedV3, err := c.keys.decryptTo(typeUid, a.ID, a.UidEnc, &dec)
+	if err != nil {
 		return "", err
+	}
+	if sealedV3 {
+		if _, err := c.openAccount(a); err != nil {
+			return "", err
+		}
 	}
 	return dec.Uid, nil
 }
 
-func (c *Client) mapAccount(a *accountWire) (Account, error) {
+// openAccount refuses a v3 account of another user: a Connect partner's key opens all its customers.
+func (c *Client) openAccount(a *accountWire) (accountEnc, error) {
 	var acc accountEnc
 	sealedV3, err := c.keys.decryptTo(typeAccount, a.ID, a.Enc, &acc)
 	if err != nil {
-		return Account{}, err
+		return accountEnc{}, err
 	}
 	if sealedV3 && c.user != "" && acc.User != c.user {
-		return Account{}, fmt.Errorf("account %s belongs to another user", a.ID)
+		return accountEnc{}, fmt.Errorf("account %s belongs to another user", a.ID)
+	}
+	return acc, nil
+}
+
+func (c *Client) mapAccount(a *accountWire) (Account, error) {
+	acc, err := c.openAccount(a)
+	if err != nil {
+		return Account{}, err
 	}
 	var name displayNameEnc
 	if _, err := c.keys.decryptTo(typeDisplayName, a.ID, a.DisplayNameEnc, &name); err != nil {

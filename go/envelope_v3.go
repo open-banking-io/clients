@@ -1,6 +1,7 @@
 package openbanking
 
 import (
+	"bytes"
 	"crypto/aes"
 	"crypto/cipher"
 	"crypto/ecdh"
@@ -16,6 +17,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"unicode/utf8"
 )
 
 // Envelope v3: HPKE base mode with X-Wing (ML-KEM-768 and X25519), HKDF-SHA256 and AES-256-GCM.
@@ -255,6 +257,9 @@ func (k keys) decryptTo(kind envelopeType, scope, envelopeB64 string, out any) (
 	}
 	if err != nil {
 		return false, err
+	}
+	if sealedV3 && (!utf8.Valid(plaintext) || !bytes.HasPrefix(bytes.TrimLeft(plaintext, " \t\r\n"), []byte("{"))) {
+		return false, errors.New("invalid v3 envelope: the content is not a JSON object")
 	}
 	if err := json.Unmarshal(plaintext, out); err != nil {
 		return false, fmt.Errorf("invalid envelope payload: %w", err)

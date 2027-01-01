@@ -211,17 +211,46 @@ func TestClient_ReadsV3Rows_WithOnlyAV3Key(t *testing.T) {
 	}
 }
 
-func TestClient_WithAV3Key_RefusesATransactionOrBalanceWithoutAnEnvelope(t *testing.T) {
+func TestClient_WithAV3Key_RefusesARowWithoutAnEnvelope(t *testing.T) {
 	v := loadVectorsV3(t)
-	c := clientV3(t, v, serveV3(t, v, func(string) string {
-		return `[{"id":"a","balances":[{"type":"ITBD","currency":"EUR"}]}]`
-	}).URL)
-	if got, err := c.GetAccounts(); err == nil {
+	c := clientV3(t, v, "http://unused")
+	id := v.Valid[0].Scope
+	account := sealV3(t, c.keys.v3, typeAccount, id, `{"user":"u"}`)
+	if _, err := c.mapAccount(&accountWire{ID: id, Enc: account}); err != nil {
+		t.Errorf("complete account: %v", err)
+	}
+	if got, err := c.mapAccount(&accountWire{ID: id}); err == nil {
+		t.Errorf("account: got %+v", got)
+	}
+	if got, err := c.mapAccount(&accountWire{ID: id, Enc: account, Balances: []balanceWire{{Type: "ITBD"}}}); err == nil {
 		t.Errorf("balance: got %+v", got)
 	}
-	c = clientV3(t, v, serveV3(t, v, func(string) string { return `{"items":[{"id":"t1"}]}` }).URL)
-	if got, err := c.GetTransactions("a", TransactionQuery{}); err == nil {
+	if got, err := c.mapTransaction(typeTransaction, id, &transactionWire{ID: "t1"}); err == nil {
 		t.Errorf("transaction: got %+v", got)
+	}
+}
+
+func TestClient_RefusesV3ContentThatIsNotAJSONObject(t *testing.T) {
+	v := loadVectorsV3(t)
+	c := clientV3(t, v, "http://unused")
+	id := v.Valid[0].Scope
+	for _, content := range []string{"null", `"text"`, "{\"displayName\":\"a\xff\"}", `{"displayName":7}`} {
+		var out displayNameEnc
+		if _, err := c.keys.decryptTo(typeDisplayName, id, sealV3(t, c.keys.v3, typeDisplayName, id, content), &out); err == nil {
+			t.Errorf("%q: accepted as %+v", content, out)
+		}
+	}
+}
+
+func TestFromBundle_WithAV3Key_NeedsABaseURL(t *testing.T) {
+	if _, err := FromBundle(CredentialsBundle{APIKey: "k", EncryptionKeyV3: loadVectorsV3(t).EncryptionKeyV3}, nil); err == nil {
+		t.Error("accepted")
+	}
+}
+
+func TestCredentialsBundle_WithoutAV3Key_IsSavedAsBefore(t *testing.T) {
+	if saved, _ := json.Marshal(CredentialsBundle{}); strings.Contains(string(saved), "V3") {
+		t.Errorf("saved as %s", saved)
 	}
 }
 
@@ -235,6 +264,9 @@ func TestClient_RefusesAnAccountOfAnotherUser(t *testing.T) {
 		}
 		if _, err := c.GetAccounts(); (err == nil) != want {
 			t.Errorf("user %q: %v", user, err)
+		}
+		if _, _, err := c.syncItems(); (err == nil) != want {
+			t.Errorf("sync as user %q: %v", user, err)
 		}
 	}
 }
