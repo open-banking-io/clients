@@ -136,6 +136,8 @@ type CredentialsBundle struct {
 	User          string        `json:"user"`
 	APIKey        string        `json:"apiKey"`
 	EncryptionKey EncryptionKey `json:"encryptionKey"`
+	// EncryptionKeyV3 opens rows in the post-quantum v3 format. Empty until your account uses v3.
+	EncryptionKeyV3 string `json:"encryptionKeyV3"`
 }
 
 // EncryptionKey holds the base64 PKCS#8 encryption private key from a credentials bundle.
@@ -233,6 +235,7 @@ type syncAllResultWire struct {
 // ---- Decrypted envelope payloads (the camelCase contract with the backend) ----
 
 type accountEnc struct {
+	User        string `json:"user"`
 	OwnerName   string `json:"ownerName"`
 	Iban        string `json:"iban"`
 	Bban        string `json:"bban"`
@@ -249,11 +252,17 @@ type uidEnc struct {
 }
 
 type balanceEnc struct {
-	Amount string `json:"amount"`
-	Name   string `json:"name"`
+	Amount      string `json:"amount"`
+	Name        string `json:"name"`
+	BalanceType string `json:"balanceType"`
+	Currency    string `json:"currency"`
 }
 
 type transactionEnc struct {
+	Status                string `json:"status"`
+	BankTransactionCode   string `json:"bankTransactionCode"`
+	Currency              string `json:"currency"`
+	CreditDebitIndicator  string `json:"creditDebitIndicator"`
 	Amount                string `json:"amount"`
 	CreditorName          string `json:"creditorName"`
 	CreditorIban          string `json:"creditorIban"`

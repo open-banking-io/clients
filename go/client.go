@@ -2,8 +2,8 @@ package openbanking
 
 import (
 	"bytes"
-	"crypto/ecdh"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -22,7 +22,8 @@ const Version = "2.1.0"
 type Client struct {
 	baseURL    string
 	apiKey     string
-	privateKey *ecdh.PrivateKey
+	keys       keys
+	user       string // whose data the key file is for; "" when unknown
 	httpClient *http.Client
 }
 
@@ -38,19 +39,23 @@ func New(apiBaseURL, apiKey, privateKeyPKCS8B64 string, httpClient *http.Client)
 	if strings.TrimSpace(privateKeyPKCS8B64) == "" {
 		return nil, fmt.Errorf("privateKeyPkcs8 is required")
 	}
-	priv, err := loadPrivateKey(privateKeyPKCS8B64)
+	k, err := loadKeys(privateKeyPKCS8B64, "")
 	if err != nil {
 		return nil, err
 	}
+	return newClient(apiBaseURL, apiKey, k, httpClient), nil
+}
+
+func newClient(apiBaseURL, apiKey string, k keys, httpClient *http.Client) *Client {
 	if httpClient == nil {
 		httpClient = &http.Client{Timeout: 30 * time.Second}
 	}
 	return &Client{
 		baseURL:    strings.TrimRight(apiBaseURL, "/"),
 		apiKey:     apiKey,
-		privateKey: priv,
+		keys:       k,
 		httpClient: httpClient,
-	}, nil
+	}
 }
 
 // optionState holds the mutable HTTP client an Option chain builds up. Options are applied in
@@ -171,16 +176,27 @@ func FromBundle(bundle CredentialsBundle, httpClient *http.Client) (*Client, err
 	if strings.TrimSpace(bundle.APIKey) == "" {
 		return nil, fmt.Errorf("the credentials bundle has no apiKey")
 	}
-	if strings.TrimSpace(bundle.EncryptionKey.PrivateKey) == "" {
+	if strings.TrimSpace(bundle.APIBaseURL) == "" {
+		return nil, fmt.Errorf("apiBaseUrl is required")
+	}
+	k, err := loadKeys(bundle.EncryptionKey.PrivateKey, bundle.EncryptionKeyV3)
+	if err != nil {
+		return nil, err
+	}
+	if k == (keys{}) {
 		return nil, fmt.Errorf("the credentials bundle has no encryption private key")
 	}
-	return New(bundle.APIBaseURL, bundle.APIKey, bundle.EncryptionKey.PrivateKey, httpClient)
+	c := newClient(bundle.APIBaseURL, bundle.APIKey, k, httpClient)
+	c.user = bundle.User
+	return c, nil
 }
+
+var errIncompleteV3 = errors.New("invalid v3 envelope: a required field is missing")
 
 // errNoKey is returned by the decrypting methods when the client was built without an encryption
 // key (see NewPublic).
 func (c *Client) requireKey() error {
-	if c.privateKey == nil {
+	if c.keys == (keys{}) {
 		return fmt.Errorf("this client has no encryption key; build it from a credentials bundle to decrypt data")
 	}
 	return nil
@@ -233,21 +249,21 @@ func (c *Client) GetTransactions(accountID string, query TransactionQuery) (Tran
 	if err := c.getJSON(path, &page); err != nil {
 		return TransactionPage{}, err
 	}
-	items, err := c.mapTransactions(page.Items)
+	items, err := c.mapTransactions(typeTransaction, accountID, page.Items)
 	if err != nil {
 		return TransactionPage{}, err
 	}
-	upcoming, err := c.mapTransactions(page.Upcoming)
+	upcoming, err := c.mapTransactions(typeUpcoming, accountID, page.Upcoming)
 	if err != nil {
 		return TransactionPage{}, err
 	}
 	return TransactionPage{Items: items, Total: page.Total, Upcoming: upcoming, UpcomingAsOf: page.UpcomingAsOf}, nil
 }
 
-func (c *Client) mapTransactions(wires []transactionWire) ([]Transaction, error) {
+func (c *Client) mapTransactions(kind envelopeType, accountID string, wires []transactionWire) ([]Transaction, error) {
 	txs := make([]Transaction, 0, len(wires))
 	for i := range wires {
-		t, err := c.mapTransaction(&wires[i])
+		t, err := c.mapTransaction(kind, accountID, &wires[i])
 		if err != nil {
 			return nil, err
 		}
@@ -480,7 +496,7 @@ func (c *Client) getAccountWires() ([]accountWire, error) {
 
 func (c *Client) decryptUid(a *accountWire) (string, error) {
 	var dec uidEnc
-	if _, err := decryptTo(c.privateKey, a.UidEnc, &dec); err != nil {
+	if _, err := c.keys.decryptTo(typeUid, a.ID, a.UidEnc, &dec); err != nil {
 		return "", err
 	}
 	return dec.Uid, nil
@@ -488,19 +504,30 @@ func (c *Client) decryptUid(a *accountWire) (string, error) {
 
 func (c *Client) mapAccount(a *accountWire) (Account, error) {
 	var acc accountEnc
-	if _, err := decryptTo(c.privateKey, a.Enc, &acc); err != nil {
+	sealedV3, err := c.keys.decryptTo(typeAccount, a.ID, a.Enc, &acc)
+	if err != nil {
 		return Account{}, err
 	}
+	if sealedV3 && c.user != "" && acc.User != c.user {
+		return Account{}, fmt.Errorf("account %s belongs to another user", a.ID)
+	}
 	var name displayNameEnc
-	if _, err := decryptTo(c.privateKey, a.DisplayNameEnc, &name); err != nil {
+	if _, err := c.keys.decryptTo(typeDisplayName, a.ID, a.DisplayNameEnc, &name); err != nil {
 		return Account{}, err
 	}
 
 	balances := make([]Balance, 0, len(a.Balances))
 	for _, b := range a.Balances {
 		var dec balanceEnc
-		if _, err := decryptTo(c.privateKey, b.Enc, &dec); err != nil {
+		sealedV3, err := c.keys.decryptTo(typeBalance, a.ID, b.Enc, &dec)
+		if err != nil {
 			return Account{}, err
+		}
+		if sealedV3 {
+			if dec.Amount == "" || dec.BalanceType == "" || dec.Currency == "" {
+				return Account{}, errIncompleteV3
+			}
+			b.Type, b.Currency = dec.BalanceType, dec.Currency
 		}
 		amount := dec.Amount
 		if amount == "" {
@@ -533,10 +560,19 @@ func (c *Client) mapAccount(a *accountWire) (Account, error) {
 	}, nil
 }
 
-func (c *Client) mapTransaction(t *transactionWire) (Transaction, error) {
+func (c *Client) mapTransaction(kind envelopeType, accountID string, t *transactionWire) (Transaction, error) {
 	var d transactionEnc
-	if _, err := decryptTo(c.privateKey, t.Enc, &d); err != nil {
+	sealedV3, err := c.keys.decryptTo(kind, accountID, t.Enc, &d)
+	if err != nil {
 		return Transaction{}, err
+	}
+	if sealedV3 {
+		if d.Amount == "" || d.Currency == "" || d.CreditDebitIndicator == "" {
+			return Transaction{}, errIncompleteV3
+		}
+	} else {
+		d.Currency, d.CreditDebitIndicator = t.Currency, t.CreditDebitIndicator
+		d.Status, d.BankTransactionCode = t.Status, t.BankTransactionCode
 	}
 	amount := d.Amount
 	if amount == "" {
@@ -544,13 +580,13 @@ func (c *Client) mapTransaction(t *transactionWire) (Transaction, error) {
 	}
 	return Transaction{
 		ID:                      t.ID,
-		Currency:                t.Currency,
-		CreditDebitIndicator:    t.CreditDebitIndicator,
-		Status:                  t.Status,
+		Currency:                d.Currency,
+		CreditDebitIndicator:    d.CreditDebitIndicator,
+		Status:                  d.Status,
 		BookingDate:             t.BookingDate,
 		ValueDate:               t.ValueDate,
 		TransactionDate:         t.TransactionDate,
-		BankTransactionCode:     t.BankTransactionCode,
+		BankTransactionCode:     d.BankTransactionCode,
 		Amount:                  amount,
 		CreditorName:            d.CreditorName,
 		CreditorIban:            d.CreditorIban,
