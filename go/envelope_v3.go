@@ -1,7 +1,6 @@
 package openbanking
 
 import (
-	"bytes"
 	"crypto/aes"
 	"crypto/cipher"
 	"crypto/ecdh"
@@ -16,6 +15,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"unicode/utf8"
 )
@@ -43,9 +43,35 @@ const (
 	typeBalance      envelopeType = 3
 	typeTransaction  envelopeType = 4
 	typeUid          envelopeType = 5
+	typeSessionID    envelopeType = 6
 	typeKeyChallenge envelopeType = 7
 	typeUpcoming     envelopeType = 8
 )
+
+// contentV3 lists the fields of a type: the ones that must hold text, then the ones that may be empty.
+type contentV3 struct{ required, optional []string }
+
+var transactionContentV3 = contentV3{
+	required: []string{"amount", "currency", "creditDebitIndicator"},
+	optional: []string{
+		"status", "bankTransactionCode", "creditorName", "creditorIban", "creditorBban", "creditorAgentBic",
+		"creditorEmail", "creditorPhone", "debtorName", "debtorIban", "debtorBban", "debtorAgentBic", "debtorEmail",
+		"debtorPhone", "debtorCardIssuer", "debtorCardLast4", "remittanceInformation", "note", "referenceNumber",
+		"referenceNumberSchema", "entryReference", "exchangeRate", "instructedAmount", "instructedCurrency",
+		"merchantCategoryCode", "balanceAfter", "balanceAfterCurrency", "balanceAfterComputed", "rawJson",
+	},
+}
+
+var contentsV3 = map[envelopeType]contentV3{
+	typeAccount:      {optional: []string{"ownerName", "iban", "bban", "accountName", "product", "usage", "description", "user"}},
+	typeDisplayName:  {optional: []string{"displayName"}},
+	typeBalance:      {required: []string{"amount", "currency", "balanceType"}, optional: []string{"name"}},
+	typeTransaction:  transactionContentV3,
+	typeUid:          {optional: []string{"uid"}},
+	typeSessionID:    {optional: []string{"sessionId", "user"}},
+	typeKeyChallenge: {optional: []string{"nonce", "probe"}},
+	typeUpcoming:     transactionContentV3,
+}
 
 var hpkeSuiteV3 = []byte{'H', 'P', 'K', 'E', 0x64, 0x7a, 0x00, 0x01, 0x00, 0x02}
 
@@ -105,6 +131,9 @@ func (k *keyV3) open(kind envelopeType, scope string, envelope []byte) ([]byte, 
 	}
 	if string(envelope[:headerLenV3]) != string(k.header) {
 		return nil, errors.New("the v3 envelope was sealed to another key")
+	}
+	if _, known := contentsV3[kind]; !known {
+		return nil, fmt.Errorf("%d is not a type of v3 envelope", kind)
 	}
 	scopeID, err := hex.DecodeString(strings.ReplaceAll(scope, "-", ""))
 	if err != nil || len(scopeID) != 16 {
@@ -258,11 +287,37 @@ func (k keys) decryptTo(kind envelopeType, scope, envelopeB64 string, out any) (
 	if err != nil {
 		return false, err
 	}
-	if sealedV3 && (!utf8.Valid(plaintext) || !bytes.HasPrefix(bytes.TrimLeft(plaintext, " \t\r\n"), []byte("{"))) {
-		return false, errors.New("invalid v3 envelope: the content is not a JSON object")
+	if sealedV3 {
+		if plaintext, err = listedFieldsV3(kind, plaintext); err != nil {
+			return false, err
+		}
 	}
 	if err := json.Unmarshal(plaintext, out); err != nil {
 		return false, fmt.Errorf("invalid envelope payload: %w", err)
 	}
 	return sealedV3, nil
+}
+
+// listedFieldsV3 refuses content the format forbids and returns the fields listed for its type, as JSON.
+func listedFieldsV3(kind envelopeType, plaintext []byte) ([]byte, error) {
+	var content map[string]json.RawMessage
+	if !utf8.Valid(plaintext) || json.Unmarshal(plaintext, &content) != nil || content == nil {
+		return nil, errors.New("invalid v3 envelope: the content is not a UTF-8 JSON object")
+	}
+	listed := contentsV3[kind]
+	fields := make(map[string]json.RawMessage)
+	for i, name := range slices.Concat(listed.required, listed.optional) {
+		raw, has := content[name]
+		isText := has && raw[0] == '"'
+		if has && !isText && string(raw) != "null" {
+			return nil, fmt.Errorf("invalid v3 envelope: %s is not text", name)
+		}
+		if i < len(listed.required) && (!isText || string(raw) == `""`) {
+			return nil, fmt.Errorf("invalid v3 envelope: %s is missing", name)
+		}
+		if isText {
+			fields[name] = raw
+		}
+	}
+	return json.Marshal(fields)
 }

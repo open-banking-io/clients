@@ -3,7 +3,6 @@ package openbanking
 import (
 	"bytes"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -190,8 +189,6 @@ func FromBundle(bundle CredentialsBundle, httpClient *http.Client) (*Client, err
 	c.user = bundle.User
 	return c, nil
 }
-
-var errIncompleteV3 = errors.New("invalid v3 envelope: a required field is missing")
 
 // errNoKey is returned by the decrypting methods when the client was built without an encryption
 // key (see NewPublic).
@@ -539,9 +536,6 @@ func (c *Client) mapAccount(a *accountWire) (Account, error) {
 			return Account{}, err
 		}
 		if sealedV3 {
-			if dec.Amount == "" || dec.BalanceType == "" || dec.Currency == "" {
-				return Account{}, errIncompleteV3
-			}
 			b.Type, b.Currency = dec.BalanceType, dec.Currency
 		}
 		amount := dec.Amount
@@ -581,11 +575,7 @@ func (c *Client) mapTransaction(kind envelopeType, accountID string, t *transact
 	if err != nil {
 		return Transaction{}, err
 	}
-	if sealedV3 {
-		if d.Amount == "" || d.Currency == "" || d.CreditDebitIndicator == "" {
-			return Transaction{}, errIncompleteV3
-		}
-	} else {
+	if !sealedV3 {
 		d.Currency, d.CreditDebitIndicator = t.Currency, t.CreditDebitIndicator
 		d.Status, d.BankTransactionCode = t.Status, t.BankTransactionCode
 	}

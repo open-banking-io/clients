@@ -8,7 +8,6 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
-	"maps"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -17,23 +16,24 @@ import (
 )
 
 type vectorV3 struct {
-	Name      string
-	Type      envelopeType
-	Scope     string
-	Seed      string
-	PublicKey string
-	Plaintext string
-	Envelope  string
+	Name            string
+	Type            envelopeType
+	Scope           string
+	EncryptionKeyV3 string
+	PublicKey       string
+	Plaintext       string
+	Envelope        string
 }
 
 type vectorsV3 struct {
-	Types           map[string]envelopeType
-	Seed            string
-	EncryptionKeyV3 string
-	PublicKey       string
-	Official        []vectorV3
-	Valid           []vectorV3
-	Invalid         []vectorV3
+	Types             map[string]envelopeType
+	EncryptionKeyV3   string
+	User              string
+	Official          []vectorV3
+	Valid             []vectorV3
+	Invalid           []vectorV3
+	InvalidContent    []vectorV3
+	InvalidKeyStrings []struct{ Name, Key string }
 }
 
 func loadVectorsV3(t *testing.T) vectorsV3 {
@@ -66,7 +66,8 @@ func mustKeyV3(t *testing.T, text string) *keyV3 {
 func TestEnvelopeV3_UsesTheSharedTypeNumbers(t *testing.T) {
 	for name, want := range map[string]envelopeType{
 		"account": typeAccount, "displayName": typeDisplayName, "balance": typeBalance,
-		"transaction": typeTransaction, "uid": typeUid, "keyChallenge": typeKeyChallenge, "upcomingTransaction": typeUpcoming,
+		"transaction": typeTransaction, "uid": typeUid, "sessionId": typeSessionID, "keyChallenge": typeKeyChallenge,
+		"upcomingTransaction": typeUpcoming,
 	} {
 		if got := loadVectorsV3(t).Types[name]; got != want {
 			t.Errorf("%s = %d, want %d", name, got, want)
@@ -74,35 +75,60 @@ func TestEnvelopeV3_UsesTheSharedTypeNumbers(t *testing.T) {
 	}
 }
 
+// readV3 reads a vector the way the client reads a row of that type.
+func readV3(t *testing.T, c *Client, row vectorV3) error {
+	t.Helper()
+	enc := base64.StdEncoding.EncodeToString(unhex(t, row.Envelope))
+	if row.Type == typeAccount {
+		_, err := c.openAccount(&accountWire{ID: row.Scope, Enc: enc})
+		return err
+	}
+	var fields map[string]string
+	_, err := c.keys.decryptTo(row.Type, row.Scope, enc, &fields)
+	return err
+}
+
+func clientOfTheUserV3(t *testing.T, v vectorsV3) *Client {
+	t.Helper()
+	c, err := FromBundle(CredentialsBundle{APIBaseURL: "http://unused", APIKey: "k", User: v.User, EncryptionKeyV3: v.EncryptionKeyV3}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c
+}
+
+func opensTo(t *testing.T, key *keyV3, row vectorV3) {
+	t.Helper()
+	got, err := key.open(row.Type, row.Scope, unhex(t, row.Envelope))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if hex.EncodeToString(got) != row.Plaintext {
+		t.Fatalf("got %x, want %s", got, row.Plaintext)
+	}
+}
+
 func TestEnvelopeV3_OpensEveryValidVector(t *testing.T) {
 	v := loadVectorsV3(t)
-	key := mustKeyV3(t, v.EncryptionKeyV3)
-	for _, c := range v.Valid {
-		t.Run(c.Name, func(t *testing.T) {
-			got, err := key.open(c.Type, c.Scope, unhex(t, c.Envelope))
-			if err != nil {
-				t.Fatal(err)
-			}
-			if hex.EncodeToString(got) != c.Plaintext {
-				t.Errorf("got %x, want %s", got, c.Plaintext)
+	c := clientOfTheUserV3(t, v)
+	for _, row := range v.Valid {
+		t.Run(row.Name, func(t *testing.T) {
+			opensTo(t, c.keys.v3, row)
+			if err := readV3(t, c, row); err != nil {
+				t.Errorf("content: %v", err)
 			}
 		})
 	}
 }
 
 func TestEnvelopeV3_FollowsTheOfficialXWingVectors(t *testing.T) {
-	for _, c := range loadVectorsV3(t).Official {
-		t.Run(c.Name, func(t *testing.T) {
-			key, err := newKeyV3(unhex(t, c.Seed))
-			if err != nil {
-				t.Fatal(err)
+	for _, row := range loadVectorsV3(t).Official {
+		t.Run(row.Name, func(t *testing.T) {
+			key := mustKeyV3(t, row.EncryptionKeyV3)
+			if got := hex.EncodeToString(key.publicKey); got != row.PublicKey {
+				t.Errorf("public key %s, want %s", got, row.PublicKey)
 			}
-			if got := hex.EncodeToString(key.publicKey); got != c.PublicKey {
-				t.Errorf("public key %s, want %s", got, c.PublicKey)
-			}
-			if got, err := key.open(c.Type, c.Scope, unhex(t, c.Envelope)); err != nil || hex.EncodeToString(got) != c.Plaintext {
-				t.Errorf("got %x, %v", got, err)
-			}
+			opensTo(t, key, row)
 		})
 	}
 }
@@ -119,16 +145,26 @@ func TestEnvelopeV3_RejectsEveryInvalidVector(t *testing.T) {
 	}
 }
 
-func TestLoadKeyV3_RejectsADamagedKey(t *testing.T) {
-	good := loadVectorsV3(t).EncryptionKeyV3
-	for name, text := range map[string]string{
-		"wrong prefix":       "obv1" + good[4:],
-		"one letter changed": good[:20] + "x" + good[21:],
-		"cut short":          good[:len(good)-4],
-		"not base64url":      good[:20] + "+" + good[21:],
-	} {
-		if _, err := loadKeyV3(text); err == nil {
-			t.Errorf("%s: accepted", name)
+func TestEnvelopeV3_RejectsTheContentOfEveryInvalidContentVector(t *testing.T) {
+	v := loadVectorsV3(t)
+	c := clientOfTheUserV3(t, v)
+	for _, row := range v.InvalidContent {
+		t.Run(row.Name, func(t *testing.T) {
+			if row.Type == typeSessionID {
+				t.Skip("this client reads no session id, so it has no user to compare")
+			}
+			opensTo(t, c.keys.v3, row)
+			if err := readV3(t, c, row); err == nil {
+				t.Error("accepted")
+			}
+		})
+	}
+}
+
+func TestLoadKeyV3_RejectsEveryInvalidKeyString(t *testing.T) {
+	for _, c := range loadVectorsV3(t).InvalidKeyStrings {
+		if _, err := loadKeyV3(c.Key); err == nil {
+			t.Errorf("%s: accepted", c.Name)
 		}
 	}
 }
@@ -198,7 +234,7 @@ func TestClient_ReadsV3Rows_WithOnlyAV3Key(t *testing.T) {
 	if tx.Amount != "12.50" || tx.CreditorName != "Bäckerei Ærø 🥐" || tx.BookingDate != "2026-12-31" {
 		t.Errorf("transaction = %+v", tx)
 	}
-	if tx.CreditDebitIndicator != "DBIT" || tx.Currency != "EUR" || tx.Status != "BOOK" || tx.BankTransactionCode != "PMNT-CCRD-POSD" {
+	if tx.CreditDebitIndicator != "DBIT" || tx.Currency != "EUR" || tx.Status != "BOOK" || tx.BankTransactionCode != `{"code":"PMNT","sub_code":"POSD","description":"Card payment"}` {
 		t.Errorf("transaction = %+v, want the sealed DBIT, EUR, BOOK and code", tx)
 	}
 	if page.Upcoming[0].CreditorName != "Bäckerei Ærø 🥐" {
@@ -227,18 +263,6 @@ func TestClient_WithAV3Key_RefusesARowWithoutAnEnvelope(t *testing.T) {
 	}
 	if got, err := c.mapTransaction(typeTransaction, id, &transactionWire{ID: "t1"}); err == nil {
 		t.Errorf("transaction: got %+v", got)
-	}
-}
-
-func TestClient_RefusesV3ContentThatIsNotAJSONObject(t *testing.T) {
-	v := loadVectorsV3(t)
-	c := clientV3(t, v, "http://unused")
-	id := v.Valid[0].Scope
-	for _, content := range []string{"null", `"text"`, "{\"displayName\":\"a\xff\"}", `{"displayName":7}`} {
-		var out displayNameEnc
-		if _, err := c.keys.decryptTo(typeDisplayName, id, sealV3(t, c.keys.v3, typeDisplayName, id, content), &out); err == nil {
-			t.Errorf("%q: accepted as %+v", content, out)
-		}
 	}
 }
 
@@ -294,44 +318,6 @@ func sealV3(t *testing.T, key *keyV3, kind envelopeType, scope, content string) 
 	binary.BigEndian.PutUint32(padded, uint32(len(content)))
 	copy(padded[4:], content)
 	return base64.StdEncoding.EncodeToString(gcm.Seal(slices.Concat(key.header, pqCiphertext, point), nonce, padded, nil))
-}
-
-func TestClient_RefusesAV3RowWithoutItsRequiredFields(t *testing.T) {
-	v := loadVectorsV3(t)
-	c := clientV3(t, v, "http://unused")
-	id := v.Valid[0].Scope
-	full := map[envelopeType]map[string]any{
-		typeTransaction: {"amount": "1", "currency": "EUR", "creditDebitIndicator": "DBIT", "fieldAddedLater": 1},
-		typeBalance:     {"amount": "1", "currency": "EUR", "balanceType": "ITBD"},
-	}
-	read := func(kind envelopeType, content map[string]any) error {
-		text, _ := json.Marshal(content)
-		enc := sealV3(t, c.keys.v3, kind, id, string(text))
-		if kind == typeTransaction {
-			_, err := c.mapTransaction(kind, id, &transactionWire{Currency: "EUR", CreditDebitIndicator: "CRDT", Enc: enc})
-			return err
-		}
-		_, err := c.mapAccount(&accountWire{
-			ID: id, Enc: sealV3(t, c.keys.v3, typeAccount, id, "{}"),
-			Balances: []balanceWire{{Type: "ITBD", Currency: "EUR", Enc: enc}},
-		})
-		return err
-	}
-	for kind, content := range full {
-		if err := read(kind, content); err != nil {
-			t.Errorf("type %d, complete: %v", kind, err)
-		}
-		for _, field := range []string{"amount", "currency", "creditDebitIndicator", "balanceType"} {
-			if _, has := content[field]; !has {
-				continue
-			}
-			less := maps.Clone(content)
-			less[field] = nil
-			if err := read(kind, less); err == nil {
-				t.Errorf("type %d without %s: accepted", kind, field)
-			}
-		}
-	}
 }
 
 func TestClient_WithBothKeys_OpensOldRowsToo(t *testing.T) {
