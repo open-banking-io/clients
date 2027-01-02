@@ -121,7 +121,7 @@ func TestEnvelopeV3_OpensEveryValidVector(t *testing.T) {
 	}
 }
 
-func TestEnvelopeV3_FollowsTheOfficialXWingVectors(t *testing.T) {
+func TestEnvelopeV3_FollowsTheOfficialVectors(t *testing.T) {
 	for _, row := range loadVectorsV3(t).Official {
 		t.Run(row.Name, func(t *testing.T) {
 			key := mustKeyV3(t, row.EncryptionKeyV3)
