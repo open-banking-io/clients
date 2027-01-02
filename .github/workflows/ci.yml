@@ -282,6 +282,25 @@ jobs:
       - run: bundle exec standardrb
       - run: bundle exec rspec
 
+  # Envelope v3 needs OpenSSL 3.5, which this image has and the runner above may not.
+  ruby-envelope-v3:
+    needs: changes
+    if: needs.changes.outputs.ruby == 'true'
+    runs-on: ubuntu-latest
+    container: ruby:3.4@sha256:91a3d72825fc895c2dc4a3216a5c354e67a6989ae1d009229bb6904d25ac9bf0
+    env:
+      BUNDLE_WITH: envelope_v3
+      ENVELOPE_V3: required
+    defaults:
+      run:
+        working-directory: ruby
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: bundle install
+      - run: bundle exec rspec
+
   php:
     needs: changes
     if: needs.changes.outputs.php == 'true'
@@ -375,7 +394,7 @@ jobs:
   # actually failed or was cancelled (skipped/success both pass).
   ci-gate:
     if: always()
-    needs: [changes, dotnet, node, node-20, n8n, python, rust, go, cli, java, ruby, php, beancount, erpnext, zapier]
+    needs: [changes, dotnet, node, node-20, n8n, python, rust, go, cli, java, ruby, ruby-envelope-v3, php, beancount, erpnext, zapier]
     runs-on: ubuntu-latest
     steps:
       - name: Fail if any required job failed

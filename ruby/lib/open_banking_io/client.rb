@@ -6,6 +6,7 @@ require "net/http"
 require "bigdecimal"
 
 require_relative "envelope"
+require_relative "envelope_v3"
 require_relative "models"
 require_relative "version"
 
@@ -51,7 +52,7 @@ module OpenBankingIO
 
       enc_key = bundle["encryptionKey"] || {}
       private_key = enc_key["privateKey"] || enc_key["privateKeyPkcs8B64"]
-      if private_key.nil? || private_key.to_s.empty?
+      if private_key.to_s.empty? && bundle["encryptionKeyV3"].to_s.empty?
         raise ArgumentError, "The credentials bundle has no encryption private key"
       end
 
@@ -59,6 +60,8 @@ module OpenBankingIO
         api_base_url: api_base_url,
         api_key: api_key,
         private_key_pkcs8: private_key,
+        encryption_key_v3: bundle["encryptionKeyV3"],
+        user: bundle["user"],
         open_timeout: open_timeout,
         read_timeout: read_timeout,
         http_client: http_client
@@ -69,12 +72,18 @@ module OpenBankingIO
     # +http_client+, when given, is any object responding to +#request+ (e.g. a preconfigured
     # Net::HTTP for a proxy, custom CA/mTLS or connection pooling); it is used as-is instead
     # of building one internally. All three are optional and default to the previous behaviour.
-    def initialize(api_base_url:, api_key:, private_key_pkcs8:,
+    #
+    # +encryption_key_v3+ is the +encryptionKeyV3+ string of the credentials bundle. It opens rows in
+    # the post-quantum v3 format, and +private_key_pkcs8+ opens the older ones. +user+ is whose data
+    # the keys are for, when known.
+    def initialize(api_base_url:, api_key:, private_key_pkcs8: nil, encryption_key_v3: nil, user: nil,
       open_timeout: DEFAULT_OPEN_TIMEOUT, read_timeout: DEFAULT_READ_TIMEOUT,
       http_client: nil)
       raise ArgumentError, "api_base_url is required" if blank?(api_base_url)
       raise ArgumentError, "api_key is required" if blank?(api_key)
-      raise ArgumentError, "private_key_pkcs8 is required" if blank?(private_key_pkcs8)
+      if blank?(private_key_pkcs8) && blank?(encryption_key_v3)
+        raise ArgumentError, "private_key_pkcs8 or encryption_key_v3 is required"
+      end
 
       # Strip any trailing slashes without a backtracking regex (avoids ReDoS on
       # pathological input) then re-append a single one, so the base always ends in "/".
@@ -82,7 +91,9 @@ module OpenBankingIO
       base = base.chomp("/") while base.end_with?("/")
       @base_uri = URI.parse(base + "/")
       @api_key = api_key
-      @private_key = Envelope.load_private_key(private_key_pkcs8)
+      @private_key = Envelope.load_private_key(private_key_pkcs8) unless blank?(private_key_pkcs8)
+      @key_v3 = EnvelopeV3::Key.load(encryption_key_v3) unless blank?(encryption_key_v3)
+      @user = user unless user.to_s.empty?
       @open_timeout = open_timeout
       @read_timeout = read_timeout
       @http_client = http_client
@@ -102,8 +113,8 @@ module OpenBankingIO
       params["offset"] = offset unless offset.nil?
 
       page = get_json("api/accounts/#{account_id}/transactions", params)
-      items = (page["items"] || []).map { |t| map_transaction(t) }
-      upcoming = (page["upcoming"] || []).map { |t| map_transaction(t) }
+      items = (page["items"] || []).map { |t| map_transaction(EnvelopeV3::TRANSACTION, account_id, t) }
+      upcoming = (page["upcoming"] || []).map { |t| map_transaction(EnvelopeV3::UPCOMING, account_id, t) }
       TransactionPage.new(
         items: items,
         total: page["total"] || 0,
@@ -173,20 +184,49 @@ module OpenBankingIO
       get_json("api/accounts")
     end
 
+    # Opens a base64 envelope of either version. Returns its fields, and whether they came from a
+    # v3 envelope, which seals more fields than v1.
+    def open_envelope(type, scope, envelope_b64, required: true)
+      if envelope_b64.nil?
+        raise EnvelopeError, "The service returned a row without an envelope" if @key_v3 && required
+
+        return [{}, false]
+      end
+
+      raw = Base64.decode64(envelope_b64)
+      if raw.getbyte(0) == EnvelopeV3::VERSION_BYTE
+        raise EnvelopeError, "This row needs a v3 key; export your credentials file again" if @key_v3.nil?
+
+        [EnvelopeV3.listed_fields(type, @key_v3.open(type, scope, raw), user: @user), true]
+      else
+        if @private_key.nil?
+          raise EnvelopeError, "This row needs the older encryption key, which the credentials do not have"
+        end
+
+        [JSON.parse(Envelope.decrypt(@private_key, raw)) || {}, false]
+      end
+    end
+
+    def open_account(a)
+      open_envelope(EnvelopeV3::ACCOUNT, a["id"], a["enc"]).first
+    end
+
     def decrypt_uid(account)
-      payload = Envelope.decrypt_to_json(@private_key, account["uidEnc"])
-      payload && payload["uid"]
+      payload, sealed_v3 = open_envelope(EnvelopeV3::UID, account["id"], account["uidEnc"], required: false)
+      # Refuses the account of another user before its uid is used.
+      open_account(account) if sealed_v3
+      payload["uid"]
     end
 
     def map_account(a)
-      acc = Envelope.decrypt_to_json(@private_key, a["enc"]) || {}
-      name = Envelope.decrypt_to_json(@private_key, a["displayNameEnc"]) || {}
+      acc = open_account(a)
+      name, = open_envelope(EnvelopeV3::DISPLAY_NAME, a["id"], a["displayNameEnc"], required: false)
 
       balances = (a["balances"] || []).map do |b|
-        dec = Envelope.decrypt_to_json(@private_key, b["enc"]) || {}
+        dec, sealed_v3 = open_envelope(EnvelopeV3::BALANCE, a["id"], b["enc"])
         Balance.new(
-          type: b["type"] || "",
-          currency: b["currency"] || "",
+          type: (sealed_v3 ? dec["balanceType"] : b["type"]) || "",
+          currency: (sealed_v3 ? dec["currency"] : b["currency"]) || "",
           reference_date: b["referenceDate"],
           name: dec["name"],
           amount: parse_decimal(dec["amount"])
@@ -211,17 +251,19 @@ module OpenBankingIO
       )
     end
 
-    def map_transaction(t)
-      d = Envelope.decrypt_to_json(@private_key, t["enc"]) || {}
+    def map_transaction(type, account_id, t)
+      d, sealed_v3 = open_envelope(type, account_id, t["enc"])
+      # v3 seals these four, so a changed column cannot turn a debit into a credit.
+      clear = sealed_v3 ? d : t
       Transaction.new(
         id: t["id"] || "",
-        currency: t["currency"] || "",
-        credit_debit_indicator: t["creditDebitIndicator"] || "",
-        status: t["status"],
+        currency: clear["currency"] || "",
+        credit_debit_indicator: clear["creditDebitIndicator"] || "",
+        status: clear["status"],
         booking_date: t["bookingDate"],
         value_date: t["valueDate"],
         transaction_date: t["transactionDate"],
-        bank_transaction_code: t["bankTransactionCode"],
+        bank_transaction_code: clear["bankTransactionCode"],
         amount: parse_decimal(d["amount"]),
         creditor_name: d["creditorName"],
         creditor_iban: d["creditorIban"],
