@@ -92,7 +92,7 @@ module OpenBankingIO
       @base_uri = URI.parse(base + "/")
       @api_key = api_key
       @private_key = Envelope.load_private_key(private_key_pkcs8) unless blank?(private_key_pkcs8)
-      @key_v3 = EnvelopeV3::Key.load(encryption_key_v3) unless blank?(encryption_key_v3)
+      @key_v3 = EnvelopeV3::Key.load(encryption_key_v3) unless encryption_key_v3.to_s.empty?
       @user = user unless user.to_s.empty?
       @open_timeout = open_timeout
       @read_timeout = read_timeout
@@ -207,19 +207,12 @@ module OpenBankingIO
       end
     end
 
-    def open_account(a)
-      open_envelope(EnvelopeV3::ACCOUNT, a["id"], a["enc"]).first
-    end
-
     def decrypt_uid(account)
-      payload, sealed_v3 = open_envelope(EnvelopeV3::UID, account["id"], account["uidEnc"], required: false)
-      # Refuses the account of another user before its uid is used.
-      open_account(account) if sealed_v3
-      payload["uid"]
+      open_envelope(EnvelopeV3::UID, account["id"], account["uidEnc"], required: false).first["uid"]
     end
 
     def map_account(a)
-      acc = open_account(a)
+      acc, = open_envelope(EnvelopeV3::ACCOUNT, a["id"], a["enc"])
       name, = open_envelope(EnvelopeV3::DISPLAY_NAME, a["id"], a["displayNameEnc"], required: false)
 
       balances = (a["balances"] || []).map do |b|

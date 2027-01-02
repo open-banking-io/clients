@@ -118,6 +118,12 @@ RSpec.describe OpenBankingIO::EnvelopeV3 do
         .to raise_error(OpenBankingIO::EnvelopeError, /built with OpenSSL 3\.5/)
     end
 
+    it "says what it needs where json reads more than JSON" do
+      stub_const("JSON::VERSION", "2.21.2")
+      expect { described_class::Key.load(kat["encryptionKeyV3"]) }
+        .to raise_error(OpenBankingIO::EnvelopeError, /json gem 3 or newer/)
+    end
+
     it "accepts any user when the client does not know its own" do
       other = kat["invalidContent"].find { |row| row["name"] == "account of another user" }
       expect(described_class.listed_fields(other["type"], bytes.call(other["plaintext"]))).to include("user")
@@ -207,7 +213,7 @@ RSpec.describe OpenBankingIO::Client, skip: needs do
       .to raise_error(ArgumentError, /no encryption private key/)
   end
 
-  it "refuses the account of another user, also before its uid is used" do
+  it "refuses every row of another user" do
     {"customer-1" => true, "customer-2" => false, " " => false, nil => true, "" => true}.each do |user, allowed|
       http = serving([account], page, sync_answer)
       client = client_for(http, encryption_key_v3: v3_key, user: user)
@@ -217,6 +223,7 @@ RSpec.describe OpenBankingIO::Client, skip: needs do
         expect(JSON.parse(http.requests.last.body).fetch("items").size).to eq(1)
       else
         expect { client.get_accounts }.to raise_error(OpenBankingIO::EnvelopeError, /another user/)
+        expect { client.get_transactions(id) }.to raise_error(OpenBankingIO::EnvelopeError, /another user/)
         expect { client.sync_all }.to raise_error(OpenBankingIO::EnvelopeError, /another user/)
         expect { client.sync(id) }.to raise_error(OpenBankingIO::EnvelopeError, /another user/)
       end
@@ -246,6 +253,11 @@ RSpec.describe OpenBankingIO::Client, skip: needs do
     expect(client.get_accounts.first.display_name).to be_nil
     client.sync_all
     expect(JSON.parse(http.requests.last.body)).to eq("items" => [])
+  end
+
+  it "takes a blank v3 key string for a bad key, not for none" do
+    expect { client_for(serving([]), private_key_pkcs8: v1_key, encryption_key_v3: " ") }
+      .to raise_error(OpenBankingIO::EnvelopeError, /Invalid v3 private key/)
   end
 
   it "opens old rows too when it has both keys" do

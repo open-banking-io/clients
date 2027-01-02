@@ -28,22 +28,24 @@ module OpenBankingIO
         creditorPhone debtorName debtorIban debtorBban debtorAgentBic debtorEmail debtorPhone debtorCardIssuer
         debtorCardLast4 remittanceInformation note referenceNumber referenceNumberSchema entryReference
         exchangeRate instructedAmount instructedCurrency merchantCategoryCode balanceAfter balanceAfterCurrency
-        balanceAfterComputed rawJson
+        balanceAfterComputed rawJson user
       ]
     }.freeze
     # The fields of each type: the ones that must hold text, then the ones that may be empty.
     FIELDS = {
       ACCOUNT => {required: [], optional: %w[ownerName iban bban accountName product usage description user]},
-      DISPLAY_NAME => {required: [], optional: %w[displayName]},
-      BALANCE => {required: %w[amount currency balanceType], optional: %w[name]},
+      DISPLAY_NAME => {required: [], optional: %w[displayName user]},
+      BALANCE => {required: %w[amount currency balanceType], optional: %w[name user]},
       TRANSACTION => TRANSACTION_FIELDS,
-      UID => {required: [], optional: %w[uid]},
-      SESSION_ID => {required: [], optional: %w[sessionId user]},
+      UID => {required: %w[uid], optional: %w[user]},
+      SESSION_ID => {required: %w[sessionId], optional: %w[user]},
       KEY_CHALLENGE => {required: [], optional: %w[nonce probe]},
       UPCOMING => TRANSACTION_FIELDS
     }.freeze
 
     KEY_STRING = /\Aobv3_sk_([A-Za-z0-9_-]{48})\z/
+    SIZE = /\A[0-9]+(\.[0-9]+)?\z/
+    SIGNED_AMOUNT = /\A-?[0-9]+(\.[0-9]+)?\z/
     SEED_LEN = 32
     ML_KEM_SEED_LEN = 64
     ML_KEM_CIPHERTEXT_LEN = 1088
@@ -60,11 +62,11 @@ module OpenBankingIO
     HPKE_SUITE = "HPKE\x64\x7a\x00\x01\x00\x02".b.freeze
     NO_SCOPE = ("\x00".b * 16)
     UUID = /\A\h{8}-?\h{4}-?\h{4}-?\h{4}-?\h{12}\z/
-    UNSUPPORTED = "Envelope v3 needs the openssl gem 4.1 or newer, built with OpenSSL 3.5 or newer"
+    UNSUPPORTED = "Envelope v3 needs the json gem 3 or newer and the openssl gem 4.1 or newer, built with OpenSSL 3.5 or newer"
 
     # Refuses content the format forbids and returns the fields listed for its type. A client that
-    # knows its +user+ also refuses an account or session id of another, because a partner's key
-    # opens the rows of all its customers.
+    # knows its +user+ also refuses a row of another, because a partner's key opens the rows of all
+    # its customers.
     def self.listed_fields(type, plaintext, user: nil)
       text = plaintext.dup.force_encoding(Encoding::UTF_8)
       content = text.valid_encoding? && parse(text)
@@ -80,12 +82,28 @@ module OpenBankingIO
 
         found[name] = value unless value.nil?
       end
+      check_values(type, fields)
       if user && listed[:optional].include?("user") && fields["user"] != user
         raise EnvelopeError, "Invalid v3 envelope: it belongs to another user"
       end
 
       fields
     end
+
+    def self.check_values(type, fields)
+      transaction = FIELDS[type].equal?(TRANSACTION_FIELDS)
+      return unless transaction || type == BALANCE
+      if transaction && !%w[CRDT DBIT].include?(fields["creditDebitIndicator"])
+        raise EnvelopeError, "Invalid v3 envelope: the direction is neither CRDT nor DBIT"
+      end
+
+      amount = transaction ? SIZE : SIGNED_AMOUNT
+      after = fields["balanceAfter"]
+      return if amount.match?(fields["amount"]) && (after.nil? || SIGNED_AMOUNT.match?(after))
+
+      raise EnvelopeError, "Invalid v3 envelope: an amount is not a decimal number"
+    end
+    private_class_method :check_values
 
     # Of two fields with one name the last counts, as in the other clients.
     def self.parse(text)
@@ -100,7 +118,7 @@ module OpenBankingIO
       attr_reader :public_key
 
       def self.load(text)
-        encoded = KEY_STRING.match(text.to_s.strip)
+        encoded = KEY_STRING.match(text.to_s)
         raise EnvelopeError, "Invalid v3 private key: it is obv3_sk_ and 48 more characters" if encoded.nil?
 
         raw = Base64.urlsafe_decode64(encoded[1])
@@ -114,7 +132,9 @@ module OpenBankingIO
 
       def initialize(seed)
         raise EnvelopeError, "Invalid v3 private key: the seed is 32 bytes" unless seed.bytesize == SEED_LEN
-        unless OpenSSL::PKey::PKey.method_defined?(:decapsulate) && OpenSSL::Digest.method_defined?(:squeeze)
+        # Older json reads comments and escapes that JSON does not have.
+        unless OpenSSL::PKey::PKey.method_defined?(:decapsulate) && OpenSSL::Digest.method_defined?(:squeeze) &&
+            JSON::VERSION.to_i >= 3
           raise EnvelopeError, UNSUPPORTED
         end
 

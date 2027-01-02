@@ -91,6 +91,7 @@ PLATFORMS
   ruby
 
 DEPENDENCIES
+  json (>= 3)
   open-banking-io!
   openssl (>= 4.1)
   rake (~> 13.0)
