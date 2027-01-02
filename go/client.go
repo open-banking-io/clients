@@ -22,7 +22,6 @@ type Client struct {
 	baseURL    string
 	apiKey     string
 	keys       keys
-	user       string // whose data the key file is for; "" when unknown
 	httpClient *http.Client
 }
 
@@ -185,9 +184,8 @@ func FromBundle(bundle CredentialsBundle, httpClient *http.Client) (*Client, err
 	if err != nil {
 		return nil, err
 	}
-	c := newClient(bundle.APIBaseURL, bundle.APIKey, k, httpClient)
-	c.user = bundle.User
-	return c, nil
+	k.user = bundle.User
+	return newClient(bundle.APIBaseURL, bundle.APIKey, k, httpClient), nil
 }
 
 // errNoKey is returned by the decrypting methods when the client was built without an encryption
@@ -493,34 +491,15 @@ func (c *Client) getAccountWires() ([]accountWire, error) {
 
 func (c *Client) decryptUid(a *accountWire) (string, error) {
 	var dec uidEnc
-	sealedV3, err := c.keys.decryptTo(typeUid, a.ID, a.UidEnc, &dec)
-	if err != nil {
+	if _, err := c.keys.decryptTo(typeUid, a.ID, a.UidEnc, &dec); err != nil {
 		return "", err
-	}
-	if sealedV3 {
-		if _, err := c.openAccount(a); err != nil {
-			return "", err
-		}
 	}
 	return dec.Uid, nil
 }
 
-// openAccount refuses a v3 account of another user: a Connect partner's key opens all its customers.
-func (c *Client) openAccount(a *accountWire) (accountEnc, error) {
-	var acc accountEnc
-	sealedV3, err := c.keys.decryptTo(typeAccount, a.ID, a.Enc, &acc)
-	if err != nil {
-		return accountEnc{}, err
-	}
-	if sealedV3 && c.user != "" && acc.User != c.user {
-		return accountEnc{}, fmt.Errorf("account %s belongs to another user", a.ID)
-	}
-	return acc, nil
-}
-
 func (c *Client) mapAccount(a *accountWire) (Account, error) {
-	acc, err := c.openAccount(a)
-	if err != nil {
+	var acc accountEnc
+	if _, err := c.keys.decryptTo(typeAccount, a.ID, a.Enc, &acc); err != nil {
 		return Account{}, err
 	}
 	var name displayNameEnc

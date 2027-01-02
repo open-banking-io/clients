@@ -235,7 +235,6 @@ type syncAllResultWire struct {
 // ---- Decrypted envelope payloads (the camelCase contract with the backend) ----
 
 type accountEnc struct {
-	User        string `json:"user"`
 	OwnerName   string `json:"ownerName"`
 	Iban        string `json:"iban"`
 	Bban        string `json:"bban"`

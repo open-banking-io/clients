@@ -15,6 +15,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -29,7 +30,6 @@ const (
 	blockLenV3     = 256
 	seedLenV3      = 32
 	checksumLenV3  = 4
-	keyPrefixV3    = "obv3_sk_"
 	envelopeInfoV3 = "open-banking.io/envelope/v3"
 	xwingLabel     = `\.//^\`
 )
@@ -58,22 +58,28 @@ var transactionContentV3 = contentV3{
 		"creditorEmail", "creditorPhone", "debtorName", "debtorIban", "debtorBban", "debtorAgentBic", "debtorEmail",
 		"debtorPhone", "debtorCardIssuer", "debtorCardLast4", "remittanceInformation", "note", "referenceNumber",
 		"referenceNumberSchema", "entryReference", "exchangeRate", "instructedAmount", "instructedCurrency",
-		"merchantCategoryCode", "balanceAfter", "balanceAfterCurrency", "balanceAfterComputed", "rawJson",
+		"merchantCategoryCode", "balanceAfter", "balanceAfterCurrency", "balanceAfterComputed", "rawJson", "user",
 	},
 }
 
 var contentsV3 = map[envelopeType]contentV3{
 	typeAccount:      {optional: []string{"ownerName", "iban", "bban", "accountName", "product", "usage", "description", "user"}},
-	typeDisplayName:  {optional: []string{"displayName"}},
-	typeBalance:      {required: []string{"amount", "currency", "balanceType"}, optional: []string{"name"}},
+	typeDisplayName:  {optional: []string{"displayName", "user"}},
+	typeBalance:      {required: []string{"amount", "currency", "balanceType"}, optional: []string{"name", "user"}},
 	typeTransaction:  transactionContentV3,
-	typeUid:          {optional: []string{"uid"}},
-	typeSessionID:    {optional: []string{"sessionId", "user"}},
+	typeUid:          {required: []string{"uid"}, optional: []string{"user"}},
+	typeSessionID:    {required: []string{"sessionId"}, optional: []string{"user"}},
 	typeKeyChallenge: {optional: []string{"nonce", "probe"}},
 	typeUpcoming:     transactionContentV3,
 }
 
 var hpkeSuiteV3 = []byte{'H', 'P', 'K', 'E', 0x64, 0x7a, 0x00, 0x01, 0x00, 0x02}
+
+var (
+	keyStringV3    = regexp.MustCompile(`^obv3_sk_([A-Za-z0-9_-]{48})$`)
+	sizeV3         = regexp.MustCompile(`^[0-9]+(\.[0-9]+)?$`)
+	signedAmountV3 = regexp.MustCompile(`^-?[0-9]+(\.[0-9]+)?$`)
+)
 
 type keyV3 struct {
 	mlkem     *mlkem.DecapsulationKey768
@@ -82,18 +88,15 @@ type keyV3 struct {
 	header    []byte
 }
 
-// loadKeyV3 reads the encryptionKeyV3 string of a credentials bundle.
+// loadKeyV3 reads the encryptionKeyV3 string of a credentials bundle, exactly as it is written.
 func loadKeyV3(text string) (*keyV3, error) {
-	encoded, ok := strings.CutPrefix(strings.TrimSpace(text), keyPrefixV3)
-	if !ok {
-		return nil, fmt.Errorf("a v3 private key starts with %s", keyPrefixV3)
+	encoded := keyStringV3.FindStringSubmatch(text)
+	if encoded == nil {
+		return nil, errors.New("invalid v3 private key: it is obv3_sk_ and 48 more characters")
 	}
-	raw, err := base64.RawURLEncoding.Strict().DecodeString(encoded)
+	raw, err := base64.RawURLEncoding.DecodeString(encoded[1])
 	if err != nil {
 		return nil, fmt.Errorf("invalid v3 private key: %w", err)
-	}
-	if len(raw) != seedLenV3+checksumLenV3 {
-		return nil, errors.New("invalid v3 private key: wrong length")
 	}
 	seed := raw[:seedLenV3]
 	sum := sha256.Sum256(seed)
@@ -239,8 +242,9 @@ func unpadV3(padded []byte) ([]byte, error) {
 
 // keys holds at most one private key of each type. The first byte of an envelope picks the key.
 type keys struct {
-	v1 *ecdh.PrivateKey
-	v3 *keyV3
+	v1   *ecdh.PrivateKey
+	v3   *keyV3
+	user string // whose rows the keys open; "" when unknown
 }
 
 func loadKeys(privateKeyPKCS8B64, encryptionKeyV3 string) (keys, error) {
@@ -251,7 +255,7 @@ func loadKeys(privateKeyPKCS8B64, encryptionKeyV3 string) (keys, error) {
 			return keys{}, err
 		}
 	}
-	if strings.TrimSpace(encryptionKeyV3) != "" {
+	if encryptionKeyV3 != "" {
 		if k.v3, err = loadKeyV3(encryptionKeyV3); err != nil {
 			return keys{}, err
 		}
@@ -288,7 +292,7 @@ func (k keys) decryptTo(kind envelopeType, scope, envelopeB64 string, out any) (
 		return false, err
 	}
 	if sealedV3 {
-		if plaintext, err = listedFieldsV3(kind, plaintext); err != nil {
+		if plaintext, err = listedFieldsV3(kind, plaintext, k.user); err != nil {
 			return false, err
 		}
 	}
@@ -298,26 +302,43 @@ func (k keys) decryptTo(kind envelopeType, scope, envelopeB64 string, out any) (
 	return sealedV3, nil
 }
 
-// listedFieldsV3 refuses content the format forbids and returns the fields listed for its type, as JSON.
-func listedFieldsV3(kind envelopeType, plaintext []byte) ([]byte, error) {
+// listedFieldsV3 refuses content the format forbids, and rows of another user when user is known. It
+// returns the fields listed for the type, as JSON.
+func listedFieldsV3(kind envelopeType, plaintext []byte, user string) ([]byte, error) {
 	var content map[string]json.RawMessage
 	if !utf8.Valid(plaintext) || json.Unmarshal(plaintext, &content) != nil || content == nil {
 		return nil, errors.New("invalid v3 envelope: the content is not a UTF-8 JSON object")
 	}
 	listed := contentsV3[kind]
-	fields := make(map[string]json.RawMessage)
+	fields := make(map[string]string)
 	for i, name := range slices.Concat(listed.required, listed.optional) {
-		raw, has := content[name]
-		isText := has && raw[0] == '"'
-		if has && !isText && string(raw) != "null" {
+		var text *string
+		if raw, has := content[name]; has && json.Unmarshal(raw, &text) != nil {
 			return nil, fmt.Errorf("invalid v3 envelope: %s is not text", name)
 		}
-		if i < len(listed.required) && (!isText || string(raw) == `""`) {
+		if i < len(listed.required) && (text == nil || *text == "") {
 			return nil, fmt.Errorf("invalid v3 envelope: %s is missing", name)
 		}
-		if isText {
-			fields[name] = raw
+		if text != nil {
+			fields[name] = *text
 		}
+	}
+	var amount *regexp.Regexp
+	switch kind {
+	case typeBalance:
+		amount = signedAmountV3
+	case typeTransaction, typeUpcoming:
+		amount = sizeV3
+		if direction := fields["creditDebitIndicator"]; direction != "CRDT" && direction != "DBIT" {
+			return nil, errors.New("invalid v3 envelope: the direction is neither CRDT nor DBIT")
+		}
+	}
+	after, hasAfter := fields["balanceAfter"]
+	if amount != nil && (!amount.MatchString(fields["amount"]) || hasAfter && !signedAmountV3.MatchString(after)) {
+		return nil, errors.New("invalid v3 envelope: an amount is not a decimal number")
+	}
+	if kind != typeKeyChallenge && user != "" && fields["user"] != user {
+		return nil, errors.New("the v3 envelope belongs to another user")
 	}
 	return json.Marshal(fields)
 }
