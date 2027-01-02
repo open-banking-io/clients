@@ -186,7 +186,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        go-version: ['1.24', '1.25']
+        go-version: ['1.24', '1.25', '1.26']
     # Test the SDK in module mode (go/go.mod = go 1.24, zero deps) instead of via the
     # workspace. The workspace now requires go 1.26 (the cli pulls x/term/x/sys, which need
     # 1.26), so loading it on the 1.24 matrix entry would fail — GOWORK=off keeps the SDK's
