@@ -3,3 +3,8 @@
 source "https://rubygems.org"
 
 gemspec
+
+group :envelope_v3, optional: true do
+  gem "openssl", ">= 4.1"
+  gem "json", ">= 3"
+end
